@@ -103,6 +103,17 @@ export default function LoginScreen() {
       await AsyncStorage.setItem('user_role', data.role);
       await AsyncStorage.setItem('username', data.username);
 
+      // Save credentials if remember me is checked
+      if (rememberMe) {
+        await AsyncStorage.setItem('saved_username', username.trim());
+        await AsyncStorage.setItem('saved_password', password.trim());
+        await AsyncStorage.setItem('remember_me', 'true');
+      } else {
+        await AsyncStorage.removeItem('saved_username');
+        await AsyncStorage.removeItem('saved_password');
+        await AsyncStorage.setItem('remember_me', 'false');
+      }
+
       // Navigate to dashboard
       router.replace('/dashboard');
     } catch (error) {
