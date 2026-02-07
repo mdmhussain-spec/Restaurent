@@ -19,12 +19,14 @@ const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
 export default function LoginScreen() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [rememberMe, setRememberMe] = useState(true);
   const [loading, setLoading] = useState(false);
   const [initializing, setInitializing] = useState(true);
   const router = useRouter();
 
   useEffect(() => {
     checkExistingLogin();
+    loadSavedCredentials();
     initializeUsers();
   }, []);
 
@@ -39,6 +41,22 @@ export default function LoginScreen() {
       console.error('Error checking login:', error);
     } finally {
       setInitializing(false);
+    }
+  };
+
+  const loadSavedCredentials = async () => {
+    try {
+      const savedUsername = await AsyncStorage.getItem('saved_username');
+      const savedPassword = await AsyncStorage.getItem('saved_password');
+      const savedRememberMe = await AsyncStorage.getItem('remember_me');
+      
+      if (savedRememberMe === 'true' && savedUsername && savedPassword) {
+        setUsername(savedUsername);
+        setPassword(savedPassword);
+        setRememberMe(true);
+      }
+    } catch (error) {
+      console.error('Error loading saved credentials:', error);
     }
   };
 
