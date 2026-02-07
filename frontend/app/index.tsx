@@ -197,6 +197,7 @@ export default function LoginScreen() {
           <Text style={styles.helpTitle}>Default Accounts:</Text>
           <Text style={styles.helpText}>Inventory User: inventory_user / inventory123</Text>
           <Text style={styles.helpText}>Sales User: sales_user / sales123</Text>
+          <Text style={styles.helpText}>Admin User: admin / admin123</Text>
         </View>
       </View>
     </KeyboardAvoidingView>
