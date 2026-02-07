@@ -25,10 +25,8 @@ export default function SalesScreen() {
   const [showAddForm, setShowAddForm] = useState(false);
   const [selectedItem, setSelectedItem] = useState('');
   const [selectedItemData, setSelectedItemData] = useState<any>(null);
-  const [formData, setFormData, setFormData] = useState({
-    quantity_sold: '',
-    price: '',
-  });
+  const [quantitySold, setQuantitySold] = useState('');
+  const [unitPrice, setUnitPrice] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [showQRModal, setShowQRModal] = useState(false);
   const [qrCodeData, setQRCodeData] = useState<string | null>(null);
@@ -37,6 +35,7 @@ export default function SalesScreen() {
 
   useEffect(() => {
     fetchData();
+    fetchQRCode();
   }, []);
 
   const fetchData = async () => {
@@ -68,6 +67,22 @@ export default function SalesScreen() {
     }
   };
 
+  const fetchQRCode = async () => {
+    try {
+      const token = await AsyncStorage.getItem('auth_token');
+      const response = await fetch(`${BACKEND_URL}/api/payment/qr-code`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        setQRCodeData(data.qr_code_base64);
+      }
+    } catch (error) {
+      console.log('No QR code uploaded yet');
+    }
+  };
+
   const handleItemSelect = async (itemName: string) => {
     setSelectedItem(itemName);
     
@@ -75,7 +90,7 @@ export default function SalesScreen() {
     const item = items.find(i => i.item_name === itemName);
     setSelectedItemData(item);
     
-    // Fetch average cost for the item
+    // Fetch average cost for the item and set as price
     try {
       const token = await AsyncStorage.getItem('auth_token');
       const response = await fetch(
@@ -86,19 +101,41 @@ export default function SalesScreen() {
       );
       const data = await response.json();
       
-      // Auto-populate the price field with average cost
-      setFormData({
-        ...formData,
-        price: data.average_cost.toString(),
-      });
+      // Set the unit price (read-only)
+      setUnitPrice(data.average_cost.toString());
     } catch (error) {
       console.error('Error fetching average cost:', error);
+      setUnitPrice('0');
     }
   };
 
+  const calculateTotal = () => {
+    const qty = parseFloat(quantitySold || '0');
+    const price = parseFloat(unitPrice || '0');
+    return (qty * price).toFixed(2);
+  };
+
+  const handleShowQRCode = () => {
+    if (!qrCodeData) {
+      Alert.alert(
+        'No QR Code',
+        'Please upload a payment QR code in Settings first.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Go to Settings', onPress: () => router.push('/settings') },
+        ]
+      );
+      return;
+    }
+
+    const total = calculateTotal();
+    setCurrentSaleTotal(parseFloat(total));
+    setShowQRModal(true);
+  };
+
   const handleAddSale = async () => {
-    if (!selectedItem || !formData.quantity_sold || !formData.price) {
-      Alert.alert('Error', 'Please fill all fields');
+    if (!selectedItem || !quantitySold || !unitPrice) {
+      Alert.alert('Error', 'Please select an item and enter quantity');
       return;
     }
 
@@ -113,8 +150,8 @@ export default function SalesScreen() {
         },
         body: JSON.stringify({
           item_name: selectedItem,
-          quantity_sold: parseFloat(formData.quantity_sold),
-          price: parseFloat(formData.price),
+          quantity_sold: parseFloat(quantitySold),
+          price: parseFloat(unitPrice),
         }),
       });
 
@@ -127,7 +164,9 @@ export default function SalesScreen() {
 
       Alert.alert('Success', 'Sale recorded successfully');
       setSelectedItem('');
-      setFormData({ quantity_sold: '', price: '' });
+      setSelectedItemData(null);
+      setQuantitySold('');
+      setUnitPrice('');
       setShowAddForm(false);
       fetchData();
     } catch (error) {
@@ -201,53 +240,54 @@ export default function SalesScreen() {
                 </ScrollView>
               </View>
 
-              <View style={styles.inputGroup}>
-                <Text style={styles.label}>Quantity Sold</Text>
-                <TextInput
-                  style={styles.input}
-                  placeholder="0"
-                  keyboardType="numeric"
-                  value={formData.quantity_sold}
-                  onChangeText={(text) => setFormData({ ...formData, quantity_sold: text })}
-                />
-              </View>
+              {selectedItem && (
+                <>
+                  <View style={styles.priceDisplay}>
+                    <Text style={styles.priceLabel}>Unit Price (Purchase Cost):</Text>
+                    <Text style={styles.priceValue}>${unitPrice}</Text>
+                  </View>
 
-              <View style={styles.inputGroup}>
-                <Text style={styles.label}>Price Per Unit (Purchase Cost - $)</Text>
-                <TextInput
-                  style={styles.input}
-                  placeholder="0.00"
-                  keyboardType="numeric"
-                  value={formData.price}
-                  onChangeText={(text) => setFormData({ ...formData, price: text })}
-                />
-                <Text style={styles.priceHint}>Auto-filled with average purchase cost</Text>
-              </View>
+                  <View style={styles.inputGroup}>
+                    <Text style={styles.label}>Quantity Sold</Text>
+                    <TextInput
+                      style={styles.input}
+                      placeholder="Enter quantity"
+                      keyboardType="numeric"
+                      value={quantitySold}
+                      onChangeText={setQuantitySold}
+                    />
+                  </View>
 
-              <View style={styles.totalContainer}>
-                <View>
-                  <Text style={styles.totalLabel}>Sale Total:</Text>
-                  <Text style={styles.totalCalculation}>
-                    {formData.quantity_sold || '0'} units × ${formData.price || '0'}
-                  </Text>
-                </View>
-                <Text style={styles.totalValue}>
-                  $
-                  {(parseFloat(formData.quantity_sold || '0') * parseFloat(formData.price || '0')).toFixed(2)}
-                </Text>
-              </View>
+                  <View style={styles.totalContainer}>
+                    <View>
+                      <Text style={styles.totalLabel}>Sale Total:</Text>
+                      <Text style={styles.totalCalculation}>
+                        {quantitySold || '0'} units × ${unitPrice || '0'}
+                      </Text>
+                    </View>
+                    <Text style={styles.totalValue}>${calculateTotal()}</Text>
+                  </View>
 
-              <TouchableOpacity
-                style={[styles.submitButton, submitting && styles.submitButtonDisabled]}
-                onPress={handleAddSale}
-                disabled={submitting}
-              >
-                {submitting ? (
-                  <ActivityIndicator color="#fff" />
-                ) : (
-                  <Text style={styles.submitButtonText}>Record Sale</Text>
-                )}
-              </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.qrButton}
+                    onPress={handleShowQRCode}
+                  >
+                    <Text style={styles.qrButtonText}>Show QR Code for Payment</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={[styles.submitButton, submitting && styles.submitButtonDisabled]}
+                    onPress={handleAddSale}
+                    disabled={submitting}
+                  >
+                    {submitting ? (
+                      <ActivityIndicator color="#fff" />
+                    ) : (
+                      <Text style={styles.submitButtonText}>Record Sale</Text>
+                    )}
+                  </TouchableOpacity>
+                </>
+              )}
             </View>
           )}
 
@@ -260,9 +300,7 @@ export default function SalesScreen() {
                 .filter((trans) => {
                   const today = new Date();
                   const transDate = new Date(trans.date_time);
-                  return (
-                    today.toDateString() === transDate.toDateString()
-                  );
+                  return today.toDateString() === transDate.toDateString();
                 })
                 .slice(0, 10)
                 .map((trans, index) => (
@@ -283,28 +321,38 @@ export default function SalesScreen() {
                 ))
             )}
           </View>
-
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>All Recent Sales</Text>
-            {transactions.slice(0, 20).map((trans, index) => (
-              <View key={index} style={styles.transCard}>
-                <View style={styles.transHeader}>
-                  <Text style={styles.transItem}>{trans.item_name}</Text>
-                  <Text style={styles.transAmount}>${trans.total_amount.toFixed(2)}</Text>
-                </View>
-                <View style={styles.transDetails}>
-                  <Text style={styles.transDetailText}>
-                    {trans.quantity_sold} × ${trans.price.toFixed(2)}
-                  </Text>
-                  <Text style={styles.transDetailText}>
-                    {new Date(trans.date_time).toLocaleDateString()}
-                  </Text>
-                </View>
-              </View>
-            ))}
-          </View>
         </View>
       </ScrollView>
+
+      {/* QR Code Modal */}
+      <Modal
+        visible={showQRModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowQRModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>Scan to Pay</Text>
+            <Text style={styles.modalAmount}>${currentSaleTotal.toFixed(2)}</Text>
+            
+            {qrCodeData && (
+              <Image
+                source={{ uri: `data:image/png;base64,${qrCodeData}` }}
+                style={styles.qrCodeImage}
+                resizeMode="contain"
+              />
+            )}
+
+            <TouchableOpacity
+              style={styles.closeButton}
+              onPress={() => setShowQRModal(false)}
+            >
+              <Text style={styles.closeButtonText}>Close</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </KeyboardAvoidingView>
   );
 }
@@ -358,11 +406,6 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: 20,
     marginBottom: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
   },
   formTitle: {
     fontSize: 18,
@@ -417,6 +460,25 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#7f8c8d',
   },
+  priceDisplay: {
+    backgroundColor: '#e8f5e9',
+    padding: 16,
+    borderRadius: 8,
+    marginBottom: 16,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  priceLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#2c3e50',
+  },
+  priceValue: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#4CAF50',
+  },
   totalContainer: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -441,11 +503,17 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: '#4CAF50',
   },
-  priceHint: {
-    fontSize: 11,
-    color: '#7f8c8d',
-    marginTop: 4,
-    fontStyle: 'italic',
+  qrButton: {
+    backgroundColor: '#2196F3',
+    borderRadius: 8,
+    padding: 16,
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  qrButtonText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '600',
   },
   submitButton: {
     backgroundColor: '#4CAF50',
@@ -481,11 +549,6 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: 16,
     marginBottom: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2,
   },
   transHeader: {
     flexDirection: 'row',
@@ -510,5 +573,48 @@ const styles = StyleSheet.create({
   transDetailText: {
     fontSize: 12,
     color: '#7f8c8d',
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.7)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  modalContent: {
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    padding: 24,
+    alignItems: 'center',
+    width: '90%',
+    maxWidth: 400,
+  },
+  modalTitle: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: '#2c3e50',
+    marginBottom: 8,
+  },
+  modalAmount: {
+    fontSize: 32,
+    fontWeight: 'bold',
+    color: '#4CAF50',
+    marginBottom: 24,
+  },
+  qrCodeImage: {
+    width: 250,
+    height: 250,
+    marginBottom: 24,
+  },
+  closeButton: {
+    backgroundColor: '#4CAF50',
+    borderRadius: 8,
+    padding: 16,
+    width: '100%',
+    alignItems: 'center',
+  },
+  closeButtonText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '600',
   },
 });
