@@ -42,13 +42,16 @@ def make_request(method, endpoint, data=None, token=None, params=None):
     
     try:
         if method.upper() == "GET":
-            response = requests.get(url, headers=headers, params=params, timeout=30)
+            response = requests.get(url, headers=headers, params=params, timeout=60)
         elif method.upper() == "POST":
-            response = requests.post(url, headers=headers, json=data, timeout=30)
+            response = requests.post(url, headers=headers, json=data, timeout=60)
         else:
             raise ValueError(f"Unsupported method: {method}")
         
         return response
+    except requests.exceptions.Timeout:
+        print(f"Request timed out for {method} {endpoint}")
+        return None
     except requests.exceptions.RequestException as e:
         print(f"Request failed: {e}")
         return None
