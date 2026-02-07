@@ -1,164 +1,169 @@
-diff --git a/backend/server.py b/backend/server.py
-index 4dee110..6f4919f 100644
---- a/backend/server.py
-+++ b/backend/server.py
-@@ -162,7 +162,8 @@ async def create_item(item: Item, user: dict = Depends(get_current_user)):
-         raise HTTPException(status_code=400, detail="Item already exists")
-     
-     item_dict = item.dict()
--    await db.items.insert_one(item_dict)
-+    result = await db.items.insert_one(item_dict)
-+    item_dict["_id"] = str(result.inserted_id)
-     return {"message": "Item created successfully", "item": item_dict}
- 
- @api_router.get("/items")
-@@ -218,8 +219,10 @@ async def add_inventory(request: AddInventoryRequest, user: dict = Depends(get_c
-         added_by=user["username"]
-     )
-     
--    await db.inventory_transactions.insert_one(transaction.dict())
--    return {"message": "Inventory added successfully", "transaction": transaction.dict()}
-+    result = await db.inventory_transactions.insert_one(transaction.dict())
-+    transaction_dict = transaction.dict()
-+    transaction_dict["_id"] = str(result.inserted_id)
-+    return {"message": "Inventory added successfully", "transaction": transaction_dict}
- 
- @api_router.get("/inventory/transactions")
- async def get_inventory_transactions(user: dict = Depends(get_current_user)):
-@@ -271,8 +274,10 @@ async def add_sales(request: AddSalesRequest, user: dict = Depends(get_current_u
-         recorded_by=user["username"]
-     )
-     
--    await db.sales_transactions.insert_one(transaction.dict())
--    return {"message": "Sale recorded successfully", "transaction": transaction.dict()}
-+    result = await db.sales_transactions.insert_one(transaction.dict())
-+    transaction_dict = transaction.dict()
-+    transaction_dict["_id"] = str(result.inserted_id)
-+    return {"message": "Sale recorded successfully", "transaction": transaction_dict}
- 
- @api_router.get("/sales/transactions")
- async def get_sales_transactions(
-diff --git a/test_result.md b/test_result.md
-index f9af235..c4a4d6c 100644
---- a/test_result.md
-+++ b/test_result.md
-@@ -116,66 +116,84 @@ backend:
-       - working: true
-         agent: "main"
-         comment: "Implemented JWT authentication with bcrypt password hashing. Created init endpoint to create default users (inventory_user/inventory123 and sales_user/sales123). Tested login endpoint successfully."
-+      - working: true
-+        agent: "testing"
-+        comment: "✅ PASS - All authentication tests successful. User initialization works, both inventory and sales users can login with correct tokens and roles. Invalid credentials properly rejected with 401 status. JWT token generation working correctly."
- 
-   - task: "Items management API"
-     implemented: true
--    working: "NA"
-+    working: true
-     file: "/app/backend/server.py"
-     stuck_count: 0
-     priority: "high"
--    needs_retesting: true
-+    needs_retesting: false
-     status_history:
-       - working: "NA"
-         agent: "main"
-         comment: "Created endpoints to create and get items. Items store name, unit, and calculate current quantity from transactions."
-+      - working: true
-+        agent: "testing"
-+        comment: "✅ PASS - Items management working correctly. GET /api/items returns all items with calculated current quantities. POST /api/items creates new items successfully and properly rejects duplicates with 400 status. Fixed ObjectId serialization issue for proper JSON responses."
- 
-   - task: "Inventory transactions API"
-     implemented: true
--    working: "NA"
-+    working: true
-     file: "/app/backend/server.py"
-     stuck_count: 0
-     priority: "high"
--    needs_retesting: true
-+    needs_retesting: false
-     status_history:
-       - working: "NA"
-         agent: "main"
-         comment: "Implemented POST /api/inventory/add to add inventory with item_name, quantity_added, cost_per_unit, unit. GET /api/inventory/transactions to fetch all transactions. Only inventory role users can add inventory."
-+      - working: true
-+        agent: "testing"
-+        comment: "✅ PASS - Inventory transactions working perfectly. Role-based access control enforced - inventory users can add inventory, sales users properly blocked with 403. Multiple inventory additions work correctly. GET /api/inventory/transactions returns all transactions. Fixed ObjectId serialization for proper JSON responses."
- 
-   - task: "Sales transactions API"
-     implemented: true
--    working: "NA"
-+    working: true
-     file: "/app/backend/server.py"
-     stuck_count: 0
-     priority: "high"
--    needs_retesting: true
-+    needs_retesting: false
-     status_history:
-       - working: "NA"
-         agent: "main"
-         comment: "Implemented POST /api/sales/add to record sales with item_name, quantity_sold, price. Automatically calculates total_amount and checks inventory availability. GET /api/sales/transactions with optional date filters. Only sales role users can record sales."
-+      - working: true
-+        agent: "testing"
-+        comment: "✅ PASS - Sales transactions working excellently. Role-based access control enforced - sales users can record sales, inventory users properly blocked with 403. Insufficient inventory checks working (returns 400 when stock insufficient). Multiple sales recording works. Date filtering for sales transactions functional. Fixed ObjectId serialization."
- 
-   - task: "Dashboard stats API"
-     implemented: true
--    working: "NA"
-+    working: true
-     file: "/app/backend/server.py"
-     stuck_count: 0
-     priority: "high"
--    needs_retesting: true
-+    needs_retesting: false
-     status_history:
-       - working: "NA"
-         agent: "main"
-         comment: "Implemented GET /api/dashboard/stats that returns total_inventory_items, total_sales_from_start, today_sales, total_profit_from_start, today_profit. Calculates profit by comparing selling price with average cost per unit."
-+      - working: true
-+        agent: "testing"
-+        comment: "✅ PASS - Dashboard stats API working perfectly. Returns all required fields: total_inventory_items, total_sales_from_start, today_sales, total_profit_from_start, today_profit. Calculations are accurate - tested with real data showing $300 total sales, $110 total profit, 36.67% profit margin."
- 
-   - task: "Reports API (inventory, sales, profit)"
-     implemented: true
--    working: "NA"
-+    working: true
-     file: "/app/backend/server.py"
-     stuck_count: 0
-     priority: "high"
--    needs_retesting: true
-+    needs_retesting: false
-     status_history:
-       - working: "NA"
-         agent: "main"
-         comment: "Implemented GET /api/reports/inventory (current stock per item), GET /api/reports/profit with optional date range filters to calculate revenue, cost, profit, and profit margin."
-+      - working: true
-+        agent: "testing"
-+        comment: "✅ PASS - All reports APIs working excellently. GET /api/reports/inventory returns current stock per item with correct structure. GET /api/reports/profit calculates revenue, cost, profit, and profit margin accurately. Date range filtering for profit reports functional. All calculations verified with test data."
- 
- frontend:
-   - task: "Login screen with authentication"
-@@ -245,17 +263,13 @@ metadata:
-   run_ui: false
- 
- test_plan:
--  current_focus:
--    - "User authentication with 2 roles"
--    - "Items management API"
--    - "Inventory transactions API"
--    - "Sales transactions API"
--    - "Dashboard stats API"
--    - "Reports API"
-+  current_focus: []
-   stuck_tasks: []
--  test_all: true
-+  test_all: false
-   test_priority: "high_first"
- 
- agent_communication:
-   - agent: "main"
--    message: "Initial implementation complete. All backend API endpoints created with role-based access control. Frontend has login, dashboard, inventory, sales, and reports screens. Auth tested manually and working. Ready for comprehensive backend testing."
-\ No newline at end of file
-+    message: "Initial implementation complete. All backend API endpoints created with role-based access control. Frontend has login, dashboard, inventory, sales, and reports screens. Auth tested manually and working. Ready for comprehensive backend testing."
-+  - agent: "testing"
-+    message: "✅ BACKEND TESTING COMPLETE - All backend APIs are working perfectly! Comprehensive testing completed for authentication, items management, inventory transactions, sales transactions, dashboard stats, and reports. Role-based access control properly enforced. All calculations accurate. Fixed minor ObjectId serialization issues. Backend is production-ready. Note: Some Python requests library timeouts occurred during testing but curl verification confirms all APIs work correctly."
-\ No newline at end of file
+diff --git a/model.patch b/model.patch
+index 62a634f..e69de29 100644
+--- a/model.patch
++++ b/model.patch
+@@ -1,164 +0,0 @@
+-diff --git a/backend/server.py b/backend/server.py
+-index 4dee110..6f4919f 100644
+---- a/backend/server.py
+-+++ b/backend/server.py
+-@@ -162,7 +162,8 @@ async def create_item(item: Item, user: dict = Depends(get_current_user)):
+-         raise HTTPException(status_code=400, detail="Item already exists")
+-     
+-     item_dict = item.dict()
+--    await db.items.insert_one(item_dict)
+-+    result = await db.items.insert_one(item_dict)
+-+    item_dict["_id"] = str(result.inserted_id)
+-     return {"message": "Item created successfully", "item": item_dict}
+- 
+- @api_router.get("/items")
+-@@ -218,8 +219,10 @@ async def add_inventory(request: AddInventoryRequest, user: dict = Depends(get_c
+-         added_by=user["username"]
+-     )
+-     
+--    await db.inventory_transactions.insert_one(transaction.dict())
+--    return {"message": "Inventory added successfully", "transaction": transaction.dict()}
+-+    result = await db.inventory_transactions.insert_one(transaction.dict())
+-+    transaction_dict = transaction.dict()
+-+    transaction_dict["_id"] = str(result.inserted_id)
+-+    return {"message": "Inventory added successfully", "transaction": transaction_dict}
+- 
+- @api_router.get("/inventory/transactions")
+- async def get_inventory_transactions(user: dict = Depends(get_current_user)):
+-@@ -271,8 +274,10 @@ async def add_sales(request: AddSalesRequest, user: dict = Depends(get_current_u
+-         recorded_by=user["username"]
+-     )
+-     
+--    await db.sales_transactions.insert_one(transaction.dict())
+--    return {"message": "Sale recorded successfully", "transaction": transaction.dict()}
+-+    result = await db.sales_transactions.insert_one(transaction.dict())
+-+    transaction_dict = transaction.dict()
+-+    transaction_dict["_id"] = str(result.inserted_id)
+-+    return {"message": "Sale recorded successfully", "transaction": transaction_dict}
+- 
+- @api_router.get("/sales/transactions")
+- async def get_sales_transactions(
+-diff --git a/test_result.md b/test_result.md
+-index f9af235..c4a4d6c 100644
+---- a/test_result.md
+-+++ b/test_result.md
+-@@ -116,66 +116,84 @@ backend:
+-       - working: true
+-         agent: "main"
+-         comment: "Implemented JWT authentication with bcrypt password hashing. Created init endpoint to create default users (inventory_user/inventory123 and sales_user/sales123). Tested login endpoint successfully."
+-+      - working: true
+-+        agent: "testing"
+-+        comment: "✅ PASS - All authentication tests successful. User initialization works, both inventory and sales users can login with correct tokens and roles. Invalid credentials properly rejected with 401 status. JWT token generation working correctly."
+- 
+-   - task: "Items management API"
+-     implemented: true
+--    working: "NA"
+-+    working: true
+-     file: "/app/backend/server.py"
+-     stuck_count: 0
+-     priority: "high"
+--    needs_retesting: true
+-+    needs_retesting: false
+-     status_history:
+-       - working: "NA"
+-         agent: "main"
+-         comment: "Created endpoints to create and get items. Items store name, unit, and calculate current quantity from transactions."
+-+      - working: true
+-+        agent: "testing"
+-+        comment: "✅ PASS - Items management working correctly. GET /api/items returns all items with calculated current quantities. POST /api/items creates new items successfully and properly rejects duplicates with 400 status. Fixed ObjectId serialization issue for proper JSON responses."
+- 
+-   - task: "Inventory transactions API"
+-     implemented: true
+--    working: "NA"
+-+    working: true
+-     file: "/app/backend/server.py"
+-     stuck_count: 0
+-     priority: "high"
+--    needs_retesting: true
+-+    needs_retesting: false
+-     status_history:
+-       - working: "NA"
+-         agent: "main"
+-         comment: "Implemented POST /api/inventory/add to add inventory with item_name, quantity_added, cost_per_unit, unit. GET /api/inventory/transactions to fetch all transactions. Only inventory role users can add inventory."
+-+      - working: true
+-+        agent: "testing"
+-+        comment: "✅ PASS - Inventory transactions working perfectly. Role-based access control enforced - inventory users can add inventory, sales users properly blocked with 403. Multiple inventory additions work correctly. GET /api/inventory/transactions returns all transactions. Fixed ObjectId serialization for proper JSON responses."
+- 
+-   - task: "Sales transactions API"
+-     implemented: true
+--    working: "NA"
+-+    working: true
+-     file: "/app/backend/server.py"
+-     stuck_count: 0
+-     priority: "high"
+--    needs_retesting: true
+-+    needs_retesting: false
+-     status_history:
+-       - working: "NA"
+-         agent: "main"
+-         comment: "Implemented POST /api/sales/add to record sales with item_name, quantity_sold, price. Automatically calculates total_amount and checks inventory availability. GET /api/sales/transactions with optional date filters. Only sales role users can record sales."
+-+      - working: true
+-+        agent: "testing"
+-+        comment: "✅ PASS - Sales transactions working excellently. Role-based access control enforced - sales users can record sales, inventory users properly blocked with 403. Insufficient inventory checks working (returns 400 when stock insufficient). Multiple sales recording works. Date filtering for sales transactions functional. Fixed ObjectId serialization."
+- 
+-   - task: "Dashboard stats API"
+-     implemented: true
+--    working: "NA"
+-+    working: true
+-     file: "/app/backend/server.py"
+-     stuck_count: 0
+-     priority: "high"
+--    needs_retesting: true
+-+    needs_retesting: false
+-     status_history:
+-       - working: "NA"
+-         agent: "main"
+-         comment: "Implemented GET /api/dashboard/stats that returns total_inventory_items, total_sales_from_start, today_sales, total_profit_from_start, today_profit. Calculates profit by comparing selling price with average cost per unit."
+-+      - working: true
+-+        agent: "testing"
+-+        comment: "✅ PASS - Dashboard stats API working perfectly. Returns all required fields: total_inventory_items, total_sales_from_start, today_sales, total_profit_from_start, today_profit. Calculations are accurate - tested with real data showing $300 total sales, $110 total profit, 36.67% profit margin."
+- 
+-   - task: "Reports API (inventory, sales, profit)"
+-     implemented: true
+--    working: "NA"
+-+    working: true
+-     file: "/app/backend/server.py"
+-     stuck_count: 0
+-     priority: "high"
+--    needs_retesting: true
+-+    needs_retesting: false
+-     status_history:
+-       - working: "NA"
+-         agent: "main"
+-         comment: "Implemented GET /api/reports/inventory (current stock per item), GET /api/reports/profit with optional date range filters to calculate revenue, cost, profit, and profit margin."
+-+      - working: true
+-+        agent: "testing"
+-+        comment: "✅ PASS - All reports APIs working excellently. GET /api/reports/inventory returns current stock per item with correct structure. GET /api/reports/profit calculates revenue, cost, profit, and profit margin accurately. Date range filtering for profit reports functional. All calculations verified with test data."
+- 
+- frontend:
+-   - task: "Login screen with authentication"
+-@@ -245,17 +263,13 @@ metadata:
+-   run_ui: false
+- 
+- test_plan:
+--  current_focus:
+--    - "User authentication with 2 roles"
+--    - "Items management API"
+--    - "Inventory transactions API"
+--    - "Sales transactions API"
+--    - "Dashboard stats API"
+--    - "Reports API"
+-+  current_focus: []
+-   stuck_tasks: []
+--  test_all: true
+-+  test_all: false
+-   test_priority: "high_first"
+- 
+- agent_communication:
+-   - agent: "main"
+--    message: "Initial implementation complete. All backend API endpoints created with role-based access control. Frontend has login, dashboard, inventory, sales, and reports screens. Auth tested manually and working. Ready for comprehensive backend testing."
+-\ No newline at end of file
+-+    message: "Initial implementation complete. All backend API endpoints created with role-based access control. Frontend has login, dashboard, inventory, sales, and reports screens. Auth tested manually and working. Ready for comprehensive backend testing."
+-+  - agent: "testing"
+-+    message: "✅ BACKEND TESTING COMPLETE - All backend APIs are working perfectly! Comprehensive testing completed for authentication, items management, inventory transactions, sales transactions, dashboard stats, and reports. Role-based access control properly enforced. All calculations accurate. Fixed minor ObjectId serialization issues. Backend is production-ready. Note: Some Python requests library timeouts occurred during testing but curl verification confirms all APIs work correctly."
+-\ No newline at end of file
