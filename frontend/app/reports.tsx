@@ -46,13 +46,6 @@ export default function ReportsScreen() {
       });
       const salesData = await salesResponse.json();
       setSalesReport(salesData);
-
-      // Fetch profit report
-      const profitResponse = await fetch(`${BACKEND_URL}/api/reports/profit`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const profitData = await profitResponse.json();
-      setProfitReport(profitData);
     } catch (error) {
       console.error('Error fetching reports:', error);
       Alert.alert('Error', 'Failed to load reports');
