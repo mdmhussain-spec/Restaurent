@@ -85,6 +85,30 @@ class PaymentQRCode(BaseModel):
     updated_at: datetime = Field(default_factory=datetime.utcnow)
     updated_by: str
 
+class EditInventoryRequest(BaseModel):
+    transaction_id: str
+    quantity_added: float
+    cost_per_unit: float
+    reason_code: str  # "incorrect quantity", "duplicate entry", "refund"
+    reason_note: str = ""
+
+class DeleteInventoryRequest(BaseModel):
+    transaction_id: str
+    reason_code: str
+    reason_note: str = ""
+
+class EditSalesRequest(BaseModel):
+    transaction_id: str
+    quantity_sold: float
+    price: float
+    reason_code: str
+    reason_note: str = ""
+
+class DeleteSalesRequest(BaseModel):
+    transaction_id: str
+    reason_code: str
+    reason_note: str = ""
+
 # ==================== AUTH HELPERS ====================
 
 def hash_password(password: str) -> str:
