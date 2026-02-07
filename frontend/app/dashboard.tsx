@@ -141,6 +141,15 @@ export default function DashboardScreen() {
           </TouchableOpacity>
         )}
 
+        {userRole === 'admin' && (
+          <TouchableOpacity
+            style={styles.navButton}
+            onPress={() => router.push('/admin')}
+          >
+            <Text style={styles.navButtonText}>Admin Panel</Text>
+          </TouchableOpacity>
+        )}
+
         <TouchableOpacity
           style={styles.navButton}
           onPress={() => router.push('/reports')}
