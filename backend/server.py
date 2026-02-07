@@ -1,4 +1,5 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, HTTPException, Depends
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -6,10 +7,11 @@ import os
 import logging
 from pathlib import Path
 from pydantic import BaseModel, Field
-from typing import List
-import uuid
-from datetime import datetime
-
+from typing import List, Optional
+from datetime import datetime, timedelta
+import bcrypt
+import jwt
+from bson import ObjectId
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -19,40 +21,437 @@ mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
-# Create the main app without a prefix
+# JWT Configuration
+SECRET_KEY = "your-secret-key-change-in-production"
+ALGORITHM = "HS256"
+ACCESS_TOKEN_EXPIRE_DAYS = 30
+
+# Create the main app
 app = FastAPI()
-
-# Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
+security = HTTPBearer()
 
+# ==================== MODELS ====================
 
-# Define Models
-class StatusCheck(BaseModel):
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=datetime.utcnow)
+class User(BaseModel):
+    username: str
+    password: str
+    role: str  # "inventory" or "sales"
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
+class UserLogin(BaseModel):
+    username: str
+    password: str
 
-# Add your routes to the router instead of directly to app
-@api_router.get("/")
-async def root():
-    return {"message": "Hello World"}
+class TokenResponse(BaseModel):
+    access_token: str
+    token_type: str
+    role: str
+    username: str
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.dict()
-    status_obj = StatusCheck(**status_dict)
-    _ = await db.status_checks.insert_one(status_obj.dict())
-    return status_obj
+class Item(BaseModel):
+    item_name: str
+    unit: str  # "pieces", "box", etc.
+    current_quantity: float = 0
+    created_at: datetime = Field(default_factory=datetime.utcnow)
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    status_checks = await db.status_checks.find().to_list(1000)
-    return [StatusCheck(**status_check) for status_check in status_checks]
+class InventoryTransaction(BaseModel):
+    item_name: str
+    quantity_added: float
+    cost_per_unit: float
+    date_time: datetime = Field(default_factory=datetime.utcnow)
+    added_by: str
 
-# Include the router in the main app
+class SalesTransaction(BaseModel):
+    item_name: str
+    quantity_sold: float
+    price: float  # selling price per unit
+    total_amount: float
+    date_time: datetime = Field(default_factory=datetime.utcnow)
+    recorded_by: str
+
+class AddInventoryRequest(BaseModel):
+    item_name: str
+    quantity_added: float
+    cost_per_unit: float
+    unit: str
+
+class AddSalesRequest(BaseModel):
+    item_name: str
+    quantity_sold: float
+    price: float
+
+# ==================== AUTH HELPERS ====================
+
+def hash_password(password: str) -> str:
+    return bcrypt.hashpw(password.encode('utf-8'), bcrypt.gensalt()).decode('utf-8')
+
+def verify_password(plain_password: str, hashed_password: str) -> bool:
+    return bcrypt.checkpw(plain_password.encode('utf-8'), hashed_password.encode('utf-8'))
+
+def create_access_token(data: dict):
+    to_encode = data.copy()
+    expire = datetime.utcnow() + timedelta(days=ACCESS_TOKEN_EXPIRE_DAYS)
+    to_encode.update({"exp": expire})
+    encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+    return encoded_jwt
+
+async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)):
+    try:
+        token = credentials.credentials
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        username: str = payload.get("sub")
+        if username is None:
+            raise HTTPException(status_code=401, detail="Invalid authentication")
+        user = await db.users.find_one({"username": username})
+        if user is None:
+            raise HTTPException(status_code=401, detail="User not found")
+        return user
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(status_code=401, detail="Token expired")
+    except jwt.InvalidTokenError:
+        raise HTTPException(status_code=401, detail="Invalid token")
+
+# ==================== AUTH ROUTES ====================
+
+@api_router.post("/auth/login", response_model=TokenResponse)
+async def login(user_login: UserLogin):
+    user = await db.users.find_one({"username": user_login.username})
+    if not user or not verify_password(user_login.password, user["password"]):
+        raise HTTPException(status_code=401, detail="Invalid username or password")
+    
+    access_token = create_access_token(data={"sub": user["username"]})
+    return {
+        "access_token": access_token,
+        "token_type": "bearer",
+        "role": user["role"],
+        "username": user["username"]
+    }
+
+@api_router.post("/auth/init")
+async def init_users():
+    """Initialize default users if they don't exist"""
+    existing_users = await db.users.count_documents({})
+    if existing_users > 0:
+        return {"message": "Users already initialized"}
+    
+    users = [
+        {
+            "username": "inventory_user",
+            "password": hash_password("inventory123"),
+            "role": "inventory"
+        },
+        {
+            "username": "sales_user",
+            "password": hash_password("sales123"),
+            "role": "sales"
+        }
+    ]
+    
+    await db.users.insert_many(users)
+    return {"message": "Users initialized successfully", "users": [
+        {"username": "inventory_user", "password": "inventory123", "role": "inventory"},
+        {"username": "sales_user", "password": "sales123", "role": "sales"}
+    ]}
+
+# ==================== ITEM ROUTES ====================
+
+@api_router.post("/items")
+async def create_item(item: Item, user: dict = Depends(get_current_user)):
+    existing_item = await db.items.find_one({"item_name": item.item_name})
+    if existing_item:
+        raise HTTPException(status_code=400, detail="Item already exists")
+    
+    item_dict = item.dict()
+    await db.items.insert_one(item_dict)
+    return {"message": "Item created successfully", "item": item_dict}
+
+@api_router.get("/items")
+async def get_items(user: dict = Depends(get_current_user)):
+    items = await db.items.find().to_list(1000)
+    
+    # Calculate current quantity for each item
+    for item in items:
+        item["_id"] = str(item["_id"])
+        
+        # Sum all inventory additions
+        inventory_pipeline = [
+            {"$match": {"item_name": item["item_name"]}},
+            {"$group": {"_id": None, "total": {"$sum": "$quantity_added"}}}
+        ]
+        inventory_result = await db.inventory_transactions.aggregate(inventory_pipeline).to_list(1)
+        total_added = inventory_result[0]["total"] if inventory_result else 0
+        
+        # Sum all sales
+        sales_pipeline = [
+            {"$match": {"item_name": item["item_name"]}},
+            {"$group": {"_id": None, "total": {"$sum": "$quantity_sold"}}}
+        ]
+        sales_result = await db.sales_transactions.aggregate(sales_pipeline).to_list(1)
+        total_sold = sales_result[0]["total"] if sales_result else 0
+        
+        item["current_quantity"] = total_added - total_sold
+    
+    return items
+
+# ==================== INVENTORY ROUTES ====================
+
+@api_router.post("/inventory/add")
+async def add_inventory(request: AddInventoryRequest, user: dict = Depends(get_current_user)):
+    if user["role"] != "inventory":
+        raise HTTPException(status_code=403, detail="Only inventory users can add inventory")
+    
+    # Check if item exists, create if not
+    item = await db.items.find_one({"item_name": request.item_name})
+    if not item:
+        new_item = Item(
+            item_name=request.item_name,
+            unit=request.unit,
+            current_quantity=0
+        )
+        await db.items.insert_one(new_item.dict())
+    
+    # Add inventory transaction
+    transaction = InventoryTransaction(
+        item_name=request.item_name,
+        quantity_added=request.quantity_added,
+        cost_per_unit=request.cost_per_unit,
+        added_by=user["username"]
+    )
+    
+    await db.inventory_transactions.insert_one(transaction.dict())
+    return {"message": "Inventory added successfully", "transaction": transaction.dict()}
+
+@api_router.get("/inventory/transactions")
+async def get_inventory_transactions(user: dict = Depends(get_current_user)):
+    transactions = await db.inventory_transactions.find().sort("date_time", -1).to_list(1000)
+    for t in transactions:
+        t["_id"] = str(t["_id"])
+    return transactions
+
+# ==================== SALES ROUTES ====================
+
+@api_router.post("/sales/add")
+async def add_sales(request: AddSalesRequest, user: dict = Depends(get_current_user)):
+    if user["role"] != "sales":
+        raise HTTPException(status_code=403, detail="Only sales users can add sales")
+    
+    # Check if item exists
+    item = await db.items.find_one({"item_name": request.item_name})
+    if not item:
+        raise HTTPException(status_code=404, detail="Item not found. Please add to inventory first.")
+    
+    # Calculate current quantity
+    inventory_pipeline = [
+        {"$match": {"item_name": request.item_name}},
+        {"$group": {"_id": None, "total": {"$sum": "$quantity_added"}}}
+    ]
+    inventory_result = await db.inventory_transactions.aggregate(inventory_pipeline).to_list(1)
+    total_added = inventory_result[0]["total"] if inventory_result else 0
+    
+    sales_pipeline = [
+        {"$match": {"item_name": request.item_name}},
+        {"$group": {"_id": None, "total": {"$sum": "$quantity_sold"}}}
+    ]
+    sales_result = await db.sales_transactions.aggregate(sales_pipeline).to_list(1)
+    total_sold = sales_result[0]["total"] if sales_result else 0
+    
+    current_quantity = total_added - total_sold
+    
+    # Check if sufficient quantity
+    if current_quantity < request.quantity_sold:
+        raise HTTPException(status_code=400, detail=f"Insufficient inventory. Available: {current_quantity}")
+    
+    # Add sales transaction
+    total_amount = request.price * request.quantity_sold
+    transaction = SalesTransaction(
+        item_name=request.item_name,
+        quantity_sold=request.quantity_sold,
+        price=request.price,
+        total_amount=total_amount,
+        recorded_by=user["username"]
+    )
+    
+    await db.sales_transactions.insert_one(transaction.dict())
+    return {"message": "Sale recorded successfully", "transaction": transaction.dict()}
+
+@api_router.get("/sales/transactions")
+async def get_sales_transactions(
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    user: dict = Depends(get_current_user)
+):
+    query = {}
+    
+    if start_date or end_date:
+        date_filter = {}
+        if start_date:
+            date_filter["$gte"] = datetime.fromisoformat(start_date.replace('Z', '+00:00'))
+        if end_date:
+            date_filter["$lte"] = datetime.fromisoformat(end_date.replace('Z', '+00:00'))
+        query["date_time"] = date_filter
+    
+    transactions = await db.sales_transactions.find(query).sort("date_time", -1).to_list(1000)
+    for t in transactions:
+        t["_id"] = str(t["_id"])
+    return transactions
+
+# ==================== DASHBOARD & REPORTS ====================
+
+@api_router.get("/dashboard/stats")
+async def get_dashboard_stats(user: dict = Depends(get_current_user)):
+    # Get today's date range
+    today_start = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+    today_end = datetime.utcnow().replace(hour=23, minute=59, second=59, microsecond=999999)
+    
+    # Total inventory value (sum of all current stock * average cost)
+    items = await db.items.find().to_list(1000)
+    total_inventory_items = 0
+    
+    for item in items:
+        # Calculate current quantity
+        inventory_pipeline = [
+            {"$match": {"item_name": item["item_name"]}},
+            {"$group": {"_id": None, "total": {"$sum": "$quantity_added"}}}
+        ]
+        inventory_result = await db.inventory_transactions.aggregate(inventory_pipeline).to_list(1)
+        total_added = inventory_result[0]["total"] if inventory_result else 0
+        
+        sales_pipeline = [
+            {"$match": {"item_name": item["item_name"]}},
+            {"$group": {"_id": None, "total": {"$sum": "$quantity_sold"}}}
+        ]
+        sales_result = await db.sales_transactions.aggregate(sales_pipeline).to_list(1)
+        total_sold = sales_result[0]["total"] if sales_result else 0
+        
+        current_qty = total_added - total_sold
+        if current_qty > 0:
+            total_inventory_items += 1
+    
+    # Total sales from start
+    total_sales_pipeline = [
+        {"$group": {"_id": None, "total": {"$sum": "$total_amount"}}}
+    ]
+    total_sales_result = await db.sales_transactions.aggregate(total_sales_pipeline).to_list(1)
+    total_sales_from_start = total_sales_result[0]["total"] if total_sales_result else 0
+    
+    # Today's sales
+    today_sales_pipeline = [
+        {"$match": {"date_time": {"$gte": today_start, "$lte": today_end}}},
+        {"$group": {"_id": None, "total": {"$sum": "$total_amount"}}}
+    ]
+    today_sales_result = await db.sales_transactions.aggregate(today_sales_pipeline).to_list(1)
+    today_sales = today_sales_result[0]["total"] if today_sales_result else 0
+    
+    # Calculate profit (need to match sales with inventory costs)
+    # Get all sales transactions
+    all_sales = await db.sales_transactions.find().to_list(10000)
+    total_profit_from_start = 0
+    today_profit = 0
+    
+    for sale in all_sales:
+        # Get average cost for this item
+        avg_cost_pipeline = [
+            {"$match": {"item_name": sale["item_name"]}},
+            {"$group": {"_id": None, "avg_cost": {"$avg": "$cost_per_unit"}}}
+        ]
+        avg_cost_result = await db.inventory_transactions.aggregate(avg_cost_pipeline).to_list(1)
+        avg_cost = avg_cost_result[0]["avg_cost"] if avg_cost_result else 0
+        
+        profit = (sale["price"] - avg_cost) * sale["quantity_sold"]
+        total_profit_from_start += profit
+        
+        # Check if sale is today
+        if today_start <= sale["date_time"] <= today_end:
+            today_profit += profit
+    
+    return {
+        "total_inventory_items": total_inventory_items,
+        "total_sales_from_start": round(total_sales_from_start, 2),
+        "today_sales": round(today_sales, 2),
+        "total_profit_from_start": round(total_profit_from_start, 2),
+        "today_profit": round(today_profit, 2)
+    }
+
+@api_router.get("/reports/inventory")
+async def get_inventory_report(user: dict = Depends(get_current_user)):
+    items = await db.items.find().to_list(1000)
+    
+    report = []
+    for item in items:
+        # Calculate current quantity
+        inventory_pipeline = [
+            {"$match": {"item_name": item["item_name"]}},
+            {"$group": {"_id": None, "total": {"$sum": "$quantity_added"}}}
+        ]
+        inventory_result = await db.inventory_transactions.aggregate(inventory_pipeline).to_list(1)
+        total_added = inventory_result[0]["total"] if inventory_result else 0
+        
+        sales_pipeline = [
+            {"$match": {"item_name": item["item_name"]}},
+            {"$group": {"_id": None, "total": {"$sum": "$quantity_sold"}}}
+        ]
+        sales_result = await db.sales_transactions.aggregate(sales_pipeline).to_list(1)
+        total_sold = sales_result[0]["total"] if sales_result else 0
+        
+        current_qty = total_added - total_sold
+        
+        report.append({
+            "item_name": item["item_name"],
+            "unit": item["unit"],
+            "current_quantity": current_qty,
+            "total_added": total_added,
+            "total_sold": total_sold
+        })
+    
+    return report
+
+@api_router.get("/reports/profit")
+async def get_profit_report(
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    user: dict = Depends(get_current_user)
+):
+    query = {}
+    
+    if start_date or end_date:
+        date_filter = {}
+        if start_date:
+            date_filter["$gte"] = datetime.fromisoformat(start_date.replace('Z', '+00:00'))
+        if end_date:
+            date_filter["$lte"] = datetime.fromisoformat(end_date.replace('Z', '+00:00'))
+        query["date_time"] = date_filter
+    
+    sales = await db.sales_transactions.find(query).to_list(10000)
+    
+    total_revenue = 0
+    total_cost = 0
+    total_profit = 0
+    
+    for sale in sales:
+        # Get average cost for this item
+        avg_cost_pipeline = [
+            {"$match": {"item_name": sale["item_name"]}},
+            {"$group": {"_id": None, "avg_cost": {"$avg": "$cost_per_unit"}}}
+        ]
+        avg_cost_result = await db.inventory_transactions.aggregate(avg_cost_pipeline).to_list(1)
+        avg_cost = avg_cost_result[0]["avg_cost"] if avg_cost_result else 0
+        
+        cost = avg_cost * sale["quantity_sold"]
+        revenue = sale["total_amount"]
+        profit = revenue - cost
+        
+        total_revenue += revenue
+        total_cost += cost
+        total_profit += profit
+    
+    return {
+        "total_revenue": round(total_revenue, 2),
+        "total_cost": round(total_cost, 2),
+        "total_profit": round(total_profit, 2),
+        "profit_margin": round((total_profit / total_revenue * 100) if total_revenue > 0 else 0, 2)
+    }
+
+# Include router
 app.include_router(api_router)
 
 app.add_middleware(
