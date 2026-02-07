@@ -162,13 +162,30 @@ export default function SalesScreen() {
         return;
       }
 
-      Alert.alert('Success', 'Sale recorded successfully');
-      setSelectedItem('');
-      setSelectedItemData(null);
-      setQuantitySold('');
-      setUnitPrice('');
-      setShowAddForm(false);
-      fetchData();
+      // Calculate and set the total for QR code
+      const total = parseFloat(calculateTotal());
+      setCurrentSaleTotal(total);
+
+      // Show QR code automatically after successful sale
+      if (qrCodeData) {
+        setShowQRModal(true);
+      } else {
+        Alert.alert(
+          'Sale Recorded',
+          'Sale recorded successfully! Upload a payment QR code in Settings to show it to customers.',
+          [{ text: 'OK' }]
+        );
+      }
+
+      // Reset form after short delay (to show QR code first if available)
+      setTimeout(() => {
+        setSelectedItem('');
+        setSelectedItemData(null);
+        setQuantitySold('');
+        setUnitPrice('');
+        setShowAddForm(false);
+        fetchData();
+      }, 500);
     } catch (error) {
       console.error('Error adding sale:', error);
       Alert.alert('Error', 'Failed to record sale');
