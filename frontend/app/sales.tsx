@@ -208,7 +208,7 @@ export default function SalesScreen() {
               </View>
 
               <View style={styles.inputGroup}>
-                <Text style={styles.label}>Price Per Unit ($)</Text>
+                <Text style={styles.label}>Price Per Unit (Purchase Cost - $)</Text>
                 <TextInput
                   style={styles.input}
                   placeholder="0.00"
@@ -216,10 +216,16 @@ export default function SalesScreen() {
                   value={formData.price}
                   onChangeText={(text) => setFormData({ ...formData, price: text })}
                 />
+                <Text style={styles.priceHint}>Auto-filled with average purchase cost</Text>
               </View>
 
               <View style={styles.totalContainer}>
-                <Text style={styles.totalLabel}>Total Amount:</Text>
+                <View>
+                  <Text style={styles.totalLabel}>Sale Total:</Text>
+                  <Text style={styles.totalCalculation}>
+                    {formData.quantity_sold || '0'} units × ${formData.price || '0'}
+                  </Text>
+                </View>
                 <Text style={styles.totalValue}>
                   $
                   {(parseFloat(formData.quantity_sold || '0') * parseFloat(formData.price || '0')).toFixed(2)}
