@@ -208,68 +208,6 @@ export default function ReportsScreen() {
             )}
           </View>
         )}
-
-        {activeTab === 'profit' && (
-          <View>
-            <Text style={styles.sectionTitle}>Profit Analysis</Text>
-
-            <View style={styles.dateRangeContainer}>
-              <Text style={styles.dateRangeTitle}>Custom Date Range</Text>
-              <View style={styles.dateInputs}>
-                <View style={styles.dateInputGroup}>
-                  <Text style={styles.dateLabel}>Start Date</Text>
-                  <TextInput
-                    style={styles.dateInput}
-                    placeholder="YYYY-MM-DD"
-                    value={dateRange.start}
-                    onChangeText={(text) => setDateRange({ ...dateRange, start: text })}
-                  />
-                </View>
-                <View style={styles.dateInputGroup}>
-                  <Text style={styles.dateLabel}>End Date</Text>
-                  <TextInput
-                    style={styles.dateInput}
-                    placeholder="YYYY-MM-DD"
-                    value={dateRange.end}
-                    onChangeText={(text) => setDateRange({ ...dateRange, end: text })}
-                  />
-                </View>
-              </View>
-              <TouchableOpacity
-                style={styles.filterButton}
-                onPress={fetchProfitWithDateRange}
-              >
-                <Text style={styles.filterButtonText}>Apply Filter</Text>
-              </TouchableOpacity>
-            </View>
-
-            {profitReport && (
-              <View>
-                <View style={styles.profitCard}>
-                  <Text style={styles.profitLabel}>Total Revenue</Text>
-                  <Text style={styles.profitValue}>${profitReport.total_revenue.toFixed(2)}</Text>
-                </View>
-
-                <View style={styles.profitCard}>
-                  <Text style={styles.profitLabel}>Total Cost</Text>
-                  <Text style={styles.profitValue}>${profitReport.total_cost.toFixed(2)}</Text>
-                </View>
-
-                <View style={[styles.profitCard, styles.profitCardHighlight]}>
-                  <Text style={styles.profitLabel}>Total Profit</Text>
-                  <Text style={[styles.profitValue, styles.profitValueHighlight]}>
-                    ${profitReport.total_profit.toFixed(2)}
-                  </Text>
-                </View>
-
-                <View style={styles.profitCard}>
-                  <Text style={styles.profitLabel}>Profit Margin</Text>
-                  <Text style={styles.profitValue}>{profitReport.profit_margin.toFixed(2)}%</Text>
-                </View>
-              </View>
-            )}
-          </View>
-        )}
       </View>
     </ScrollView>
   );
