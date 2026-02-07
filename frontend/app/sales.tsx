@@ -425,11 +425,22 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
     color: '#2c3e50',
+    marginBottom: 4,
+  },
+  totalCalculation: {
+    fontSize: 12,
+    color: '#7f8c8d',
   },
   totalValue: {
     fontSize: 24,
     fontWeight: 'bold',
     color: '#4CAF50',
+  },
+  priceHint: {
+    fontSize: 11,
+    color: '#7f8c8d',
+    marginTop: 4,
+    fontStyle: 'italic',
   },
   submitButton: {
     backgroundColor: '#4CAF50',
