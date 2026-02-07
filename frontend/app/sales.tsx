@@ -25,11 +25,14 @@ export default function SalesScreen() {
   const [showAddForm, setShowAddForm] = useState(false);
   const [selectedItem, setSelectedItem] = useState('');
   const [selectedItemData, setSelectedItemData] = useState<any>(null);
-  const [formData, setFormData] = useState({
+  const [formData, setFormData, setFormData] = useState({
     quantity_sold: '',
     price: '',
   });
   const [submitting, setSubmitting] = useState(false);
+  const [showQRModal, setShowQRModal] = useState(false);
+  const [qrCodeData, setQRCodeData] = useState<string | null>(null);
+  const [currentSaleTotal, setCurrentSaleTotal] = useState(0);
   const router = useRouter();
 
   useEffect(() => {
