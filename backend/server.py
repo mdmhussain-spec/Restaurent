@@ -351,22 +351,25 @@ async def get_item_average_cost(item_name: str, user: dict = Depends(get_current
 # ==================== PAYMENT QR CODE ROUTES ====================
 
 @api_router.post("/payment/qr-code")
-async def upload_payment_qr_code(qr_code_base64: str, user: dict = Depends(get_current_user)):
+async def upload_payment_qr_code(request: dict, user: dict = Depends(get_current_user)):
     """Upload or update payment QR code"""
+    if "qr_code_base64" not in request:
+        raise HTTPException(status_code=400, detail="qr_code_base64 field is required")
+    
     # Delete existing QR code
     await db.payment_qr_codes.delete_many({})
     
     # Insert new QR code
-    qr_code_data = PaymentQRCode(
-        qr_code_base64=qr_code_base64,
-        updated_by=user["username"]
-    )
+    qr_code_data = {
+        "qr_code_base64": request["qr_code_base64"],
+        "updated_at": datetime.utcnow(),
+        "updated_by": user["username"]
+    }
     
-    result = await db.payment_qr_codes.insert_one(qr_code_data.dict())
-    qr_dict = qr_code_data.dict()
-    qr_dict["_id"] = str(result.inserted_id)
+    result = await db.payment_qr_codes.insert_one(qr_code_data)
+    qr_code_data["_id"] = str(result.inserted_id)
     
-    return {"message": "Payment QR code uploaded successfully", "data": qr_dict}
+    return {"message": "Payment QR code uploaded successfully", "data": qr_code_data}
 
 @api_router.get("/payment/qr-code")
 async def get_payment_qr_code(user: dict = Depends(get_current_user)):
