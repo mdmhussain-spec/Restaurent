@@ -168,11 +168,16 @@ export default function SalesScreen() {
       // Calculate and set the total for QR code
       const total = parseFloat(calculateTotal());
       setCurrentSaleTotal(total);
+      
+      console.log('Sale recorded successfully');
+      console.log('QR Code available:', qrCodeData ? 'Yes' : 'No');
 
       // Show QR code automatically after successful sale
       if (qrCodeData) {
+        console.log('Opening QR code modal...');
         setShowQRModal(true);
       } else {
+        console.log('No QR code found, showing alert');
         Alert.alert(
           'Sale Recorded',
           'Sale recorded successfully! Upload a payment QR code in Settings to show it to customers.',
