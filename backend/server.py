@@ -379,6 +379,183 @@ async def get_payment_qr_code(user: dict = Depends(get_current_user)):
     qr_code["_id"] = str(qr_code["_id"])
     return qr_code
 
+# ==================== ADMIN ROUTES ====================
+
+@api_router.put("/admin/inventory/edit")
+async def edit_inventory_transaction(request: EditInventoryRequest, user: dict = Depends(get_current_user)):
+    """Edit inventory transaction (admin only)"""
+    if user["role"] != "admin":
+        raise HTTPException(status_code=403, detail="Only admin users can edit transactions")
+    
+    # Get the transaction
+    transaction = await db.inventory_transactions.find_one({"_id": ObjectId(request.transaction_id)})
+    if not transaction:
+        raise HTTPException(status_code=404, detail="Transaction not found")
+    
+    # Store audit trail
+    audit_entry = {
+        "transaction_id": request.transaction_id,
+        "transaction_type": "inventory",
+        "action": "edit",
+        "old_values": {
+            "quantity_added": transaction["quantity_added"],
+            "cost_per_unit": transaction["cost_per_unit"]
+        },
+        "new_values": {
+            "quantity_added": request.quantity_added,
+            "cost_per_unit": request.cost_per_unit
+        },
+        "reason_code": request.reason_code,
+        "reason_note": request.reason_note,
+        "performed_by": user["username"],
+        "performed_at": datetime.utcnow()
+    }
+    await db.audit_trail.insert_one(audit_entry)
+    
+    # Update transaction
+    await db.inventory_transactions.update_one(
+        {"_id": ObjectId(request.transaction_id)},
+        {"$set": {
+            "quantity_added": request.quantity_added,
+            "cost_per_unit": request.cost_per_unit,
+            "edited_at": datetime.utcnow(),
+            "edited_by": user["username"],
+            "edit_reason": request.reason_code
+        }}
+    )
+    
+    return {"message": "Transaction updated successfully"}
+
+@api_router.delete("/admin/inventory/delete")
+async def delete_inventory_transaction(request: DeleteInventoryRequest, user: dict = Depends(get_current_user)):
+    """Delete inventory transaction (admin only)"""
+    if user["role"] != "admin":
+        raise HTTPException(status_code=403, detail="Only admin users can delete transactions")
+    
+    # Get the transaction
+    transaction = await db.inventory_transactions.find_one({"_id": ObjectId(request.transaction_id)})
+    if not transaction:
+        raise HTTPException(status_code=404, detail="Transaction not found")
+    
+    # Store audit trail
+    audit_entry = {
+        "transaction_id": request.transaction_id,
+        "transaction_type": "inventory",
+        "action": "delete",
+        "deleted_data": {
+            "item_name": transaction["item_name"],
+            "quantity_added": transaction["quantity_added"],
+            "cost_per_unit": transaction["cost_per_unit"],
+            "date_time": transaction["date_time"]
+        },
+        "reason_code": request.reason_code,
+        "reason_note": request.reason_note,
+        "performed_by": user["username"],
+        "performed_at": datetime.utcnow()
+    }
+    await db.audit_trail.insert_one(audit_entry)
+    
+    # Delete transaction
+    await db.inventory_transactions.delete_one({"_id": ObjectId(request.transaction_id)})
+    
+    return {"message": "Transaction deleted successfully"}
+
+@api_router.put("/admin/sales/edit")
+async def edit_sales_transaction(request: EditSalesRequest, user: dict = Depends(get_current_user)):
+    """Edit sales transaction (admin only)"""
+    if user["role"] != "admin":
+        raise HTTPException(status_code=403, detail="Only admin users can edit transactions")
+    
+    # Get the transaction
+    transaction = await db.sales_transactions.find_one({"_id": ObjectId(request.transaction_id)})
+    if not transaction:
+        raise HTTPException(status_code=404, detail="Transaction not found")
+    
+    # Store audit trail
+    audit_entry = {
+        "transaction_id": request.transaction_id,
+        "transaction_type": "sales",
+        "action": "edit",
+        "old_values": {
+            "quantity_sold": transaction["quantity_sold"],
+            "price": transaction["price"],
+            "total_amount": transaction["total_amount"]
+        },
+        "new_values": {
+            "quantity_sold": request.quantity_sold,
+            "price": request.price,
+            "total_amount": request.quantity_sold * request.price
+        },
+        "reason_code": request.reason_code,
+        "reason_note": request.reason_note,
+        "performed_by": user["username"],
+        "performed_at": datetime.utcnow()
+    }
+    await db.audit_trail.insert_one(audit_entry)
+    
+    # Update transaction
+    new_total = request.quantity_sold * request.price
+    await db.sales_transactions.update_one(
+        {"_id": ObjectId(request.transaction_id)},
+        {"$set": {
+            "quantity_sold": request.quantity_sold,
+            "price": request.price,
+            "total_amount": new_total,
+            "edited_at": datetime.utcnow(),
+            "edited_by": user["username"],
+            "edit_reason": request.reason_code
+        }}
+    )
+    
+    return {"message": "Transaction updated successfully"}
+
+@api_router.delete("/admin/sales/delete")
+async def delete_sales_transaction(request: DeleteSalesRequest, user: dict = Depends(get_current_user)):
+    """Delete sales transaction (admin only)"""
+    if user["role"] != "admin":
+        raise HTTPException(status_code=403, detail="Only admin users can delete transactions")
+    
+    # Get the transaction
+    transaction = await db.sales_transactions.find_one({"_id": ObjectId(request.transaction_id)})
+    if not transaction:
+        raise HTTPException(status_code=404, detail="Transaction not found")
+    
+    # Store audit trail
+    audit_entry = {
+        "transaction_id": request.transaction_id,
+        "transaction_type": "sales",
+        "action": "delete",
+        "deleted_data": {
+            "item_name": transaction["item_name"],
+            "quantity_sold": transaction["quantity_sold"],
+            "price": transaction["price"],
+            "total_amount": transaction["total_amount"],
+            "date_time": transaction["date_time"]
+        },
+        "reason_code": request.reason_code,
+        "reason_note": request.reason_note,
+        "performed_by": user["username"],
+        "performed_at": datetime.utcnow()
+    }
+    await db.audit_trail.insert_one(audit_entry)
+    
+    # Delete transaction
+    await db.sales_transactions.delete_one({"_id": ObjectId(request.transaction_id)})
+    
+    return {"message": "Transaction deleted successfully"}
+
+@api_router.get("/admin/audit-trail")
+async def get_audit_trail(user: dict = Depends(get_current_user)):
+    """Get audit trail (admin only)"""
+    if user["role"] != "admin":
+        raise HTTPException(status_code=403, detail="Only admin users can view audit trail")
+    
+    audit_entries = await db.audit_trail.find().sort("performed_at", -1).limit(100).to_list(100)
+    for entry in audit_entries:
+        entry["_id"] = str(entry["_id"])
+    
+    return audit_entries
+
 # ==================== DASHBOARD & REPORTS ====================
 
 @api_router.get("/dashboard/stats")
