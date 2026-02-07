@@ -274,8 +274,10 @@ async def add_sales(request: AddSalesRequest, user: dict = Depends(get_current_u
         recorded_by=user["username"]
     )
     
-    await db.sales_transactions.insert_one(transaction.dict())
-    return {"message": "Sale recorded successfully", "transaction": transaction.dict()}
+    result = await db.sales_transactions.insert_one(transaction.dict())
+    transaction_dict = transaction.dict()
+    transaction_dict["_id"] = str(result.inserted_id)
+    return {"message": "Sale recorded successfully", "transaction": transaction_dict}
 
 @api_router.get("/sales/transactions")
 async def get_sales_transactions(
