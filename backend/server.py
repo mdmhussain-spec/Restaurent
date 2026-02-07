@@ -219,8 +219,10 @@ async def add_inventory(request: AddInventoryRequest, user: dict = Depends(get_c
         added_by=user["username"]
     )
     
-    await db.inventory_transactions.insert_one(transaction.dict())
-    return {"message": "Inventory added successfully", "transaction": transaction.dict()}
+    result = await db.inventory_transactions.insert_one(transaction.dict())
+    transaction_dict = transaction.dict()
+    transaction_dict["_id"] = str(result.inserted_id)
+    return {"message": "Inventory added successfully", "transaction": transaction_dict}
 
 @api_router.get("/inventory/transactions")
 async def get_inventory_transactions(user: dict = Depends(get_current_user)):
