@@ -76,10 +76,13 @@ export default function SalesScreen() {
 
       if (response.ok) {
         const data = await response.json();
+        console.log('QR Code fetched successfully');
         setQRCodeData(data.qr_code_base64);
+      } else {
+        console.log('QR Code not found in database');
       }
     } catch (error) {
-      console.log('No QR code uploaded yet');
+      console.log('Error fetching QR code:', error);
     }
   };
 
