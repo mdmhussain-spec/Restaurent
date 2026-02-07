@@ -147,6 +147,13 @@ export default function DashboardScreen() {
         >
           <Text style={styles.navButtonText}>View Reports</Text>
         </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[styles.navButton, styles.navButtonSecondary]}
+          onPress={() => router.push('/settings')}
+        >
+          <Text style={styles.navButtonText}>Settings</Text>
+        </TouchableOpacity>
       </View>
     </ScrollView>
   );
