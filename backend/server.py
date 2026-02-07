@@ -300,6 +300,19 @@ async def get_sales_transactions(
         t["_id"] = str(t["_id"])
     return transactions
 
+@api_router.get("/items/{item_name}/average-cost")
+async def get_item_average_cost(item_name: str, user: dict = Depends(get_current_user)):
+    """Get the average cost per unit for an item"""
+    # Get average cost from inventory transactions
+    avg_cost_pipeline = [
+        {"$match": {"item_name": item_name}},
+        {"$group": {"_id": None, "avg_cost": {"$avg": "$cost_per_unit"}}}
+    ]
+    avg_cost_result = await db.inventory_transactions.aggregate(avg_cost_pipeline).to_list(1)
+    avg_cost = avg_cost_result[0]["avg_cost"] if avg_cost_result else 0
+    
+    return {"item_name": item_name, "average_cost": round(avg_cost, 2)}
+
 # ==================== DASHBOARD & REPORTS ====================
 
 @api_router.get("/dashboard/stats")
