@@ -121,14 +121,6 @@ export default function ReportsScreen() {
             Sales
           </Text>
         </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.tab, activeTab === 'profit' && styles.tabActive]}
-          onPress={() => setActiveTab('profit')}
-        >
-          <Text style={[styles.tabText, activeTab === 'profit' && styles.tabTextActive]}>
-            Profit
-          </Text>
-        </TouchableOpacity>
       </View>
 
       <View style={styles.content}>
