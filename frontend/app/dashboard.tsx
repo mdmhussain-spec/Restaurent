@@ -248,4 +248,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
   },
+  navButtonSecondary: {
+    backgroundColor: '#7f8c8d',
+  },
 });
