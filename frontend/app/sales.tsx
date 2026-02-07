@@ -22,6 +22,7 @@ export default function SalesScreen() {
   const [loading, setLoading] = useState(true);
   const [showAddForm, setShowAddForm] = useState(false);
   const [selectedItem, setSelectedItem] = useState('');
+  const [selectedItemData, setSelectedItemData] = useState<any>(null);
   const [formData, setFormData] = useState({
     quantity_sold: '',
     price: '',
