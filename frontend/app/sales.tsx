@@ -286,13 +286,6 @@ export default function SalesScreen() {
                   </View>
 
                   <TouchableOpacity
-                    style={styles.qrButton}
-                    onPress={handleShowQRCode}
-                  >
-                    <Text style={styles.qrButtonText}>Show QR Code for Payment</Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
                     style={[styles.submitButton, submitting && styles.submitButtonDisabled]}
                     onPress={handleAddSale}
                     disabled={submitting}
