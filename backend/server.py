@@ -80,6 +80,11 @@ class AddSalesRequest(BaseModel):
     quantity_sold: float
     price: float
 
+class PaymentQRCode(BaseModel):
+    qr_code_base64: str
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_by: str
+
 # ==================== AUTH HELPERS ====================
 
 def hash_password(password: str) -> str:
