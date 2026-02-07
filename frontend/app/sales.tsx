@@ -178,7 +178,7 @@ export default function SalesScreen() {
                         styles.itemButton,
                         selectedItem === item.item_name && styles.itemButtonActive,
                       ]}
-                      onPress={() => setSelectedItem(item.item_name)}
+                      onPress={() => handleItemSelect(item.item_name)}
                     >
                       <Text
                         style={[
