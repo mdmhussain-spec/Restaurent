@@ -63,6 +63,34 @@ export default function SalesScreen() {
     }
   };
 
+  const handleItemSelect = async (itemName: string) => {
+    setSelectedItem(itemName);
+    
+    // Find the item data
+    const item = items.find(i => i.item_name === itemName);
+    setSelectedItemData(item);
+    
+    // Fetch average cost for the item
+    try {
+      const token = await AsyncStorage.getItem('auth_token');
+      const response = await fetch(
+        `${BACKEND_URL}/api/items/${encodeURIComponent(itemName)}/average-cost`,
+        {
+          headers: { Authorization: `Bearer ${token}` },
+        }
+      );
+      const data = await response.json();
+      
+      // Auto-populate the price field with average cost
+      setFormData({
+        ...formData,
+        price: data.average_cost.toString(),
+      });
+    } catch (error) {
+      console.error('Error fetching average cost:', error);
+    }
+  };
+
   const handleAddSale = async () => {
     if (!selectedItem || !formData.quantity_sold || !formData.price) {
       Alert.alert('Error', 'Please fill all fields');
