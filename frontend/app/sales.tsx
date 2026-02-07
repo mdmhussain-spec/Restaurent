@@ -145,6 +145,14 @@ export default function SalesScreen() {
     setSubmitting(true);
     try {
       const token = await AsyncStorage.getItem('auth_token');
+      
+      console.log('Recording sale:', {
+        item: selectedItem,
+        quantity: quantitySold,
+        price: unitPrice,
+        backend: BACKEND_URL
+      });
+      
       const response = await fetch(`${BACKEND_URL}/api/sales/add`, {
         method: 'POST',
         headers: {
@@ -158,9 +166,12 @@ export default function SalesScreen() {
         }),
       });
 
+      console.log('Response status:', response.status);
       const data = await response.json();
+      console.log('Response data:', data);
 
       if (!response.ok) {
+        setSubmitting(false); // Reset submitting state before showing error
         Alert.alert('Error', data.detail || 'Failed to record sale');
         return;
       }
@@ -194,11 +205,12 @@ export default function SalesScreen() {
         setShowAddForm(false);
         fetchData();
       }, 500);
+      
+      setSubmitting(false); // Reset submitting state after success
     } catch (error) {
       console.error('Error adding sale:', error);
-      Alert.alert('Error', 'Failed to record sale');
-    } finally {
-      setSubmitting(false);
+      setSubmitting(false); // Reset submitting state on error
+      Alert.alert('Error', 'Failed to connect to server. Please check your connection.');
     }
   };
 
