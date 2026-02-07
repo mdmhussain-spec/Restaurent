@@ -162,7 +162,8 @@ async def create_item(item: Item, user: dict = Depends(get_current_user)):
         raise HTTPException(status_code=400, detail="Item already exists")
     
     item_dict = item.dict()
-    await db.items.insert_one(item_dict)
+    result = await db.items.insert_one(item_dict)
+    item_dict["_id"] = str(result.inserted_id)
     return {"message": "Item created successfully", "item": item_dict}
 
 @api_router.get("/items")
