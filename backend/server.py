@@ -173,13 +173,19 @@ async def init_users():
             "username": "sales_user",
             "password": hash_password("sales123"),
             "role": "sales"
+        },
+        {
+            "username": "admin",
+            "password": hash_password("admin123"),
+            "role": "admin"
         }
     ]
     
     await db.users.insert_many(users)
     return {"message": "Users initialized successfully", "users": [
         {"username": "inventory_user", "password": "inventory123", "role": "inventory"},
-        {"username": "sales_user", "password": "sales123", "role": "sales"}
+        {"username": "sales_user", "password": "sales123", "role": "sales"},
+        {"username": "admin", "password": "admin123", "role": "admin"}
     ]}
 
 # ==================== ITEM ROUTES ====================
