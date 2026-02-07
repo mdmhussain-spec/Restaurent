@@ -18,12 +18,7 @@ export default function ReportsScreen() {
   const [activeTab, setActiveTab] = useState('inventory');
   const [inventoryReport, setInventoryReport] = useState<any[]>([]);
   const [salesReport, setSalesReport] = useState<any[]>([]);
-  const [profitReport, setProfitReport] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const [dateRange, setDateRange] = useState({
-    start: '',
-    end: '',
-  });
   const router = useRouter();
 
   useEffect(() => {
