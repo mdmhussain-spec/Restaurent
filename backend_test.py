@@ -10,7 +10,7 @@ from datetime import datetime, timedelta
 import sys
 
 # Backend URL from environment
-BACKEND_URL = "https://foodstock-tracker-6.preview.emergentagent.com/api"
+BACKEND_URL = "https://foodbiz-manager-12.preview.emergentagent.com/api"
 
 # Test credentials
 INVENTORY_USER = {"username": "inventory_user", "password": "inventory123"}
