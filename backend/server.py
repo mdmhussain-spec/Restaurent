@@ -715,6 +715,83 @@ async def get_profit_report(
         "profit_margin": round((total_profit / total_revenue * 100) if total_revenue > 0 else 0, 2)
     }
 
+@api_router.get("/admin/daily-summary")
+async def get_daily_summary(user: dict = Depends(get_current_user)):
+    """Get daily summary with opening inventory comparison (admin only)"""
+    if user["role"] != "admin":
+        raise HTTPException(status_code=403, detail="Only admin users can view daily summary")
+    
+    # Get today's date range
+    today_start = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+    today_end = datetime.utcnow().replace(hour=23, minute=59, second=59, microsecond=999999)
+    
+    # Get all items
+    items = await db.items.find().to_list(1000)
+    
+    summary = []
+    total_sales_value = 0
+    
+    for item in items:
+        item_name = item["item_name"]
+        unit = item["unit"]
+        
+        # Calculate opening inventory (inventory at start of day)
+        # Sum all inventory additions before today
+        opening_inv_pipeline = [
+            {"$match": {"item_name": item_name, "date_time": {"$lt": today_start}}},
+            {"$group": {"_id": None, "total": {"$sum": "$quantity_added"}}}
+        ]
+        opening_inv_result = await db.inventory_transactions.aggregate(opening_inv_pipeline).to_list(1)
+        opening_added = opening_inv_result[0]["total"] if opening_inv_result else 0
+        
+        # Sum all sales before today
+        opening_sales_pipeline = [
+            {"$match": {"item_name": item_name, "date_time": {"$lt": today_start}}},
+            {"$group": {"_id": None, "total": {"$sum": "$quantity_sold"}}}
+        ]
+        opening_sales_result = await db.sales_transactions.aggregate(opening_sales_pipeline).to_list(1)
+        opening_sold = opening_sales_result[0]["total"] if opening_sales_result else 0
+        
+        opening_inventory = opening_added - opening_sold
+        
+        # Inventory added today
+        today_inv_pipeline = [
+            {"$match": {"item_name": item_name, "date_time": {"$gte": today_start, "$lte": today_end}}},
+            {"$group": {"_id": None, "total": {"$sum": "$quantity_added"}}}
+        ]
+        today_inv_result = await db.inventory_transactions.aggregate(today_inv_pipeline).to_list(1)
+        today_added = today_inv_result[0]["total"] if today_inv_result else 0
+        
+        # Sales today
+        today_sales_pipeline = [
+            {"$match": {"item_name": item_name, "date_time": {"$gte": today_start, "$lte": today_end}}},
+            {"$group": {"_id": None, "total_qty": {"$sum": "$quantity_sold"}, "total_value": {"$sum": "$total_amount"}}}
+        ]
+        today_sales_result = await db.sales_transactions.aggregate(today_sales_pipeline).to_list(1)
+        today_sold = today_sales_result[0]["total_qty"] if today_sales_result else 0
+        today_sales_value = today_sales_result[0]["total_value"] if today_sales_result else 0
+        
+        # Current remaining inventory
+        remaining_inventory = opening_inventory + today_added - today_sold
+        
+        total_sales_value += today_sales_value
+        
+        summary.append({
+            "item_name": item_name,
+            "unit": unit,
+            "opening_inventory": round(opening_inventory, 2),
+            "added_today": round(today_added, 2),
+            "quantity_sold": round(today_sold, 2),
+            "sales_value": round(today_sales_value, 2),
+            "remaining_inventory": round(remaining_inventory, 2)
+        })
+    
+    return {
+        "date": today_start.strftime("%Y-%m-%d"),
+        "summary": summary,
+        "total_sales_value": round(total_sales_value, 2)
+    }
+
 # Include router
 app.include_router(api_router)
 
