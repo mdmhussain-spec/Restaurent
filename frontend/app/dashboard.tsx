@@ -22,8 +22,15 @@ export default function DashboardScreen() {
 
   useEffect(() => {
     loadUserData();
-    fetchStats();
   }, []);
+
+  useEffect(() => {
+    if (userRole === 'admin') {
+      fetchStats();
+    } else if (userRole) {
+      setLoading(false);
+    }
+  }, [userRole]);
 
   const loadUserData = async () => {
     const role = await AsyncStorage.getItem('user_role');
@@ -87,85 +94,105 @@ export default function DashboardScreen() {
         </TouchableOpacity>
       </View>
 
-      <View style={styles.statsContainer}>
-        <View style={styles.statCard}>
-          <Text style={styles.statLabel}>Total Inventory Items</Text>
-          <Text style={styles.statValue}>{stats?.total_inventory_items || 0}</Text>
-        </View>
-
-        <View style={styles.statCard}>
-          <Text style={styles.statLabel}>Today's Sales</Text>
-          <Text style={styles.statValue}>${stats?.today_sales?.toFixed(2) || '0.00'}</Text>
-        </View>
-
-        <View style={styles.statCard}>
-          <Text style={styles.statLabel}>Total Sales</Text>
-          <Text style={styles.statValue}>
-            ${stats?.total_sales_from_start?.toFixed(2) || '0.00'}
-          </Text>
-        </View>
-
-        <View style={styles.statCard}>
-          <Text style={styles.statLabel}>Today's Profit</Text>
-          <Text style={[styles.statValue, styles.profitValue]}>
-            ${stats?.today_profit?.toFixed(2) || '0.00'}
-          </Text>
-        </View>
-
-        <View style={styles.statCard}>
-          <Text style={styles.statLabel}>Total Profit</Text>
-          <Text style={[styles.statValue, styles.profitValue]}>
-            ${stats?.total_profit_from_start?.toFixed(2) || '0.00'}
-          </Text>
-        </View>
-      </View>
-
+      {/* Quick Actions - Always at top for inventory/sales users */}
       <View style={styles.navigation}>
         <Text style={styles.navigationTitle}>Quick Actions</Text>
 
         {userRole === 'inventory' && (
-          <TouchableOpacity
-            style={styles.navButton}
-            onPress={() => router.push('/inventory')}
-          >
-            <Text style={styles.navButtonText}>Manage Inventory</Text>
-          </TouchableOpacity>
+          <>
+            <TouchableOpacity
+              style={styles.navButton}
+              onPress={() => router.push('/inventory')}
+            >
+              <Text style={styles.navButtonText}>Manage Inventory</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.navButton}
+              onPress={() => router.push('/reports')}
+            >
+              <Text style={styles.navButtonText}>View Reports</Text>
+            </TouchableOpacity>
+          </>
         )}
 
         {userRole === 'sales' && (
-          <TouchableOpacity
-            style={styles.navButton}
-            onPress={() => router.push('/sales')}
-          >
-            <Text style={styles.navButtonText}>Record Sales</Text>
-          </TouchableOpacity>
+          <>
+            <TouchableOpacity
+              style={styles.navButton}
+              onPress={() => router.push('/sales')}
+            >
+              <Text style={styles.navButtonText}>Record Sales</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.navButton}
+              onPress={() => router.push('/reports')}
+            >
+              <Text style={styles.navButtonText}>View Reports</Text>
+            </TouchableOpacity>
+          </>
         )}
 
         {userRole === 'admin' && (
-          <TouchableOpacity
-            style={styles.navButton}
-            onPress={() => router.push('/admin')}
-          >
-            <Text style={styles.navButtonText}>Admin Panel</Text>
-          </TouchableOpacity>
-        )}
-
-        <TouchableOpacity
-          style={styles.navButton}
-          onPress={() => router.push('/reports')}
-        >
-          <Text style={styles.navButtonText}>View Reports</Text>
-        </TouchableOpacity>
-
-        {userRole === 'admin' && (
-          <TouchableOpacity
-            style={[styles.navButton, styles.navButtonSecondary]}
-            onPress={() => router.push('/settings')}
-          >
-            <Text style={styles.navButtonText}>Settings</Text>
-          </TouchableOpacity>
+          <>
+            <TouchableOpacity
+              style={styles.navButton}
+              onPress={() => router.push('/admin')}
+            >
+              <Text style={styles.navButtonText}>Admin Panel</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.navButton}
+              onPress={() => router.push('/reports')}
+            >
+              <Text style={styles.navButtonText}>View Reports</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.navButton, styles.navButtonSecondary]}
+              onPress={() => router.push('/settings')}
+            >
+              <Text style={styles.navButtonText}>Settings</Text>
+            </TouchableOpacity>
+          </>
         )}
       </View>
+
+      {/* Stats - Only for Admin */}
+      {userRole === 'admin' && (
+        <View style={styles.statsContainer}>
+          <Text style={styles.sectionTitle}>Overview</Text>
+          
+          <View style={styles.statCard}>
+            <Text style={styles.statLabel}>Total Inventory Items</Text>
+            <Text style={styles.statValue}>{stats?.total_inventory_items || 0}</Text>
+          </View>
+
+          <View style={styles.statCard}>
+            <Text style={styles.statLabel}>Today's Sales</Text>
+            <Text style={styles.statValue}>${stats?.today_sales?.toFixed(2) || '0.00'}</Text>
+          </View>
+
+          <View style={styles.statCard}>
+            <Text style={styles.statLabel}>Total Sales</Text>
+            <Text style={styles.statValue}>
+              ${stats?.total_sales_from_start?.toFixed(2) || '0.00'}
+            </Text>
+          </View>
+
+          <View style={styles.statCard}>
+            <Text style={styles.statLabel}>Today's Profit</Text>
+            <Text style={[styles.statValue, styles.profitValue]}>
+              ${stats?.today_profit?.toFixed(2) || '0.00'}
+            </Text>
+          </View>
+
+          <View style={styles.statCard}>
+            <Text style={styles.statLabel}>Total Profit</Text>
+            <Text style={[styles.statValue, styles.profitValue]}>
+              ${stats?.total_profit_from_start?.toFixed(2) || '0.00'}
+            </Text>
+          </View>
+        </View>
+      )}
     </ScrollView>
   );
 }
@@ -211,8 +238,39 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
   },
+  navigation: {
+    padding: 16,
+  },
+  navigationTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#2c3e50',
+    marginBottom: 16,
+  },
+  navButton: {
+    backgroundColor: '#4CAF50',
+    borderRadius: 12,
+    padding: 16,
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  navButtonText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  navButtonSecondary: {
+    backgroundColor: '#7f8c8d',
+  },
   statsContainer: {
     padding: 16,
+    paddingTop: 0,
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#2c3e50',
+    marginBottom: 16,
   },
   statCard: {
     backgroundColor: '#fff',
@@ -237,29 +295,5 @@ const styles = StyleSheet.create({
   },
   profitValue: {
     color: '#4CAF50',
-  },
-  navigation: {
-    padding: 16,
-  },
-  navigationTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#2c3e50',
-    marginBottom: 16,
-  },
-  navButton: {
-    backgroundColor: '#4CAF50',
-    borderRadius: 12,
-    padding: 16,
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  navButtonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  navButtonSecondary: {
-    backgroundColor: '#7f8c8d',
   },
 });
