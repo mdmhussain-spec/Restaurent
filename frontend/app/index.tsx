@@ -203,7 +203,8 @@ export default function LoginScreen() {
           <Text style={styles.helpText}>Sales User: sales_user / sales123</Text>
           <Text style={styles.helpText}>Admin User: admin / admin123</Text>
         </View>
-      </View>
+        </View>
+      </ScrollView>
     </KeyboardAvoidingView>
   );
 }
@@ -212,6 +213,9 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#f5f5f5',
+  },
+  scrollContent: {
+    flexGrow: 1,
   },
   content: {
     flex: 1,
