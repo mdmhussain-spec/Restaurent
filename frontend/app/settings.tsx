@@ -141,7 +141,8 @@ export default function SettingsScreen() {
           <Text style={styles.infoText}>3. Customer scans the QR code to pay</Text>
         </View>
       </View>
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }
 
@@ -149,6 +150,9 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#f5f5f5',
+  },
+  scrollContainer: {
+    flex: 1,
   },
   header: {
     backgroundColor: '#fff',
