@@ -198,11 +198,11 @@ export default function ReportsScreen() {
                   <View key={index} style={styles.reportCard}>
                     <View style={styles.reportHeader}>
                       <Text style={styles.reportItemName}>{sale.item_name}</Text>
-                      <Text style={styles.reportValue}>${sale.total_amount.toFixed(2)}</Text>
+                      <Text style={styles.reportValue}>RM {sale.total_amount.toFixed(2)}</Text>
                     </View>
                     <View style={styles.reportDetails}>
                       <Text style={styles.reportDetailText}>
-                        {sale.quantity_sold} × ${sale.price.toFixed(2)}
+                        {sale.quantity_sold} × RM {sale.price.toFixed(2)}
                       </Text>
                       <Text style={styles.reportDetailText}>
                         {new Date(sale.date_time).toLocaleTimeString()}
@@ -231,11 +231,11 @@ export default function ReportsScreen() {
                   <View key={index} style={styles.reportCard}>
                     <View style={styles.reportHeader}>
                       <Text style={styles.reportItemName}>{sale.item_name}</Text>
-                      <Text style={styles.reportValue}>${sale.total_amount.toFixed(2)}</Text>
+                      <Text style={styles.reportValue}>RM {sale.total_amount.toFixed(2)}</Text>
                     </View>
                     <View style={styles.reportDetails}>
                       <Text style={styles.reportDetailText}>
-                        {sale.quantity_sold} × ${sale.price.toFixed(2)}
+                        {sale.quantity_sold} × RM {sale.price.toFixed(2)}
                       </Text>
                       <Text style={styles.reportDetailText}>
                         {new Date(sale.date_time).toLocaleDateString()}
