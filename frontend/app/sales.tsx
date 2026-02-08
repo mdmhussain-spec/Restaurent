@@ -28,7 +28,6 @@ interface CartItem {
 
 export default function SalesScreen() {
   const [items, setItems] = useState<any[]>([]);
-  const [transactions, setTransactions] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [showAddForm, setShowAddForm] = useState(false);
   const [selectedItem, setSelectedItem] = useState('');
