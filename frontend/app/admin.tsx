@@ -294,7 +294,7 @@ export default function AdminScreen() {
 
       <View style={styles.totalCard}>
         <Text style={styles.totalLabel}>Total Sales Value Today</Text>
-        <Text style={styles.totalValue}>${totalSalesValue.toFixed(2)}</Text>
+        <Text style={styles.totalValue}>RM {totalSalesValue.toFixed(2)}</Text>
       </View>
 
       {dailySummary.length === 0 ? (
@@ -317,7 +317,7 @@ export default function AdminScreen() {
               </View>
               <Text style={[styles.tableCellText, styles.colNum]}>{item.opening_inventory}</Text>
               <Text style={[styles.tableCellText, styles.colNum]}>{item.quantity_sold}</Text>
-              <Text style={[styles.tableCellText, styles.colNum, styles.valueText]}>${item.sales_value.toFixed(0)}</Text>
+              <Text style={[styles.tableCellText, styles.colNum, styles.valueText]}>RM {item.sales_value.toFixed(0)}</Text>
               <Text style={[styles.tableCellText, styles.colNum, item.remaining_inventory < 5 ? styles.lowStock : null]}>
                 {item.remaining_inventory}
               </Text>
@@ -357,7 +357,7 @@ export default function AdminScreen() {
                     Qty: {trans.quantity_added}
                   </Text>
                   <Text style={styles.transDetailText}>
-                    Cost: ${trans.cost_per_unit}
+                    Cost: RM {trans.cost_per_unit}
                   </Text>
                 </View>
               ) : (
@@ -366,10 +366,10 @@ export default function AdminScreen() {
                     Qty: {trans.quantity_sold}
                   </Text>
                   <Text style={styles.transDetailText}>
-                    Price: ${trans.price}
+                    Price: RM {trans.price}
                   </Text>
                   <Text style={styles.transDetailText}>
-                    Total: ${trans.total_amount.toFixed(2)}
+                    Total: RM {trans.total_amount.toFixed(2)}
                   </Text>
                 </View>
               )}
