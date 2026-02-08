@@ -168,27 +168,27 @@ export default function DashboardScreen() {
 
           <View style={styles.statCard}>
             <Text style={styles.statLabel}>Today's Sales</Text>
-            <Text style={styles.statValue}>${stats?.today_sales?.toFixed(2) || '0.00'}</Text>
+            <Text style={styles.statValue}>RM {stats?.today_sales?.toFixed(2) || '0.00'}</Text>
           </View>
 
           <View style={styles.statCard}>
             <Text style={styles.statLabel}>Total Sales</Text>
             <Text style={styles.statValue}>
-              ${stats?.total_sales_from_start?.toFixed(2) || '0.00'}
+              RM {stats?.total_sales_from_start?.toFixed(2) || '0.00'}
             </Text>
           </View>
 
           <View style={styles.statCard}>
             <Text style={styles.statLabel}>Today's Profit</Text>
             <Text style={[styles.statValue, styles.profitValue]}>
-              ${stats?.today_profit?.toFixed(2) || '0.00'}
+              RM {stats?.today_profit?.toFixed(2) || '0.00'}
             </Text>
           </View>
 
           <View style={styles.statCard}>
             <Text style={styles.statLabel}>Total Profit</Text>
             <Text style={[styles.statValue, styles.profitValue]}>
-              ${stats?.total_profit_from_start?.toFixed(2) || '0.00'}
+              RM {stats?.total_profit_from_start?.toFixed(2) || '0.00'}
             </Text>
           </View>
         </View>
