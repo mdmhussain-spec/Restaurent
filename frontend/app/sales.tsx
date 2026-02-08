@@ -219,7 +219,7 @@ export default function SalesScreen() {
         console.log('No QR code found, showing alert');
         Alert.alert(
           'Sales Recorded',
-          `Total: $${total.toFixed(2)}\n\nUpload a payment QR code in Settings to show it to customers.`,
+          `Total: RM ${total.toFixed(2)}\n\nUpload a payment QR code in Settings to show it to customers.`,
           [{ text: 'OK' }]
         );
       }
@@ -301,7 +301,7 @@ export default function SalesScreen() {
                 <>
                   <View style={styles.priceDisplay}>
                     <Text style={styles.priceLabel}>Unit Price:</Text>
-                    <Text style={styles.priceValue}>${unitPrice}</Text>
+                    <Text style={styles.priceValue}>RM {unitPrice}</Text>
                   </View>
 
                   <View style={styles.inputGroup}>
@@ -317,7 +317,7 @@ export default function SalesScreen() {
 
                   <View style={styles.itemTotalContainer}>
                     <Text style={styles.itemTotalLabel}>Item Total:</Text>
-                    <Text style={styles.itemTotalValue}>${calculateItemTotal()}</Text>
+                    <Text style={styles.itemTotalValue}>RM {calculateItemTotal()}</Text>
                   </View>
 
                   <TouchableOpacity
@@ -339,7 +339,7 @@ export default function SalesScreen() {
                       <View style={styles.cartItemDetails}>
                         <Text style={styles.cartItemName}>{item.item_name}</Text>
                         <Text style={styles.cartItemQty}>
-                          {item.quantity} × ${item.unit_price.toFixed(2)} = ${item.total.toFixed(2)}
+                          {item.quantity} × RM {item.unit_price.toFixed(2)} = RM {item.total.toFixed(2)}
                         </Text>
                       </View>
                       <TouchableOpacity
@@ -353,7 +353,7 @@ export default function SalesScreen() {
 
                   <View style={styles.cartTotal}>
                     <Text style={styles.cartTotalLabel}>Total Amount:</Text>
-                    <Text style={styles.cartTotalValue}>${calculateCartTotal()}</Text>
+                    <Text style={styles.cartTotalValue}>RM {calculateCartTotal()}</Text>
                   </View>
 
                   <TouchableOpacity
@@ -386,7 +386,7 @@ export default function SalesScreen() {
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <Text style={styles.modalTitle}>Scan to Pay</Text>
-            <Text style={styles.modalAmount}>${currentSaleTotal.toFixed(2)}</Text>
+            <Text style={styles.modalAmount}>RM {currentSaleTotal.toFixed(2)}</Text>
             
             {qrCodeData && (
               <Image
