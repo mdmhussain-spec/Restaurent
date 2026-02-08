@@ -60,13 +60,6 @@ export default function SalesScreen() {
       });
       const itemsData = await itemsResponse.json();
       setItems(itemsData);
-
-      // Fetch transactions
-      const transResponse = await fetch(`${BACKEND_URL}/api/sales/transactions`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const transData = await transResponse.json();
-      setTransactions(transData);
     } catch (error) {
       console.error('Error fetching data:', error);
       Alert.alert('Error', 'Failed to load sales data');
