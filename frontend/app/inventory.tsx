@@ -219,10 +219,15 @@ export default function InventoryScreen() {
                 <View key={index} style={styles.itemCard}>
                   <View style={styles.itemHeader}>
                     <Text style={styles.itemName}>{item.item_name}</Text>
-                    <Text style={styles.itemQuantity}>
-                      {item.current_quantity} {item.unit}
-                    </Text>
+                    <View style={styles.quantityBadge}>
+                      <Text style={styles.itemQuantity}>
+                        {item.current_quantity} {item.unit}
+                      </Text>
+                    </View>
                   </View>
+                  {item.current_quantity <= 5 && (
+                    <Text style={styles.lowStockWarning}>⚠️ Low Stock</Text>
+                  )}
                 </View>
               ))
             )}
