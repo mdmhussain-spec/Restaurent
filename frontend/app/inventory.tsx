@@ -186,7 +186,7 @@ export default function InventoryScreen() {
               </View>
 
               <View style={styles.inputGroup}>
-                <Text style={styles.label}>Cost Per Unit ($)</Text>
+                <Text style={styles.label}>Cost Per Unit (RM)</Text>
                 <TextInput
                   style={styles.input}
                   placeholder="0.00"
@@ -246,7 +246,7 @@ export default function InventoryScreen() {
                   </View>
                   <View style={styles.transDetails}>
                     <Text style={styles.transDetailText}>
-                      ${trans.cost_per_unit.toFixed(2)} per unit
+                      RM {trans.cost_per_unit.toFixed(2)} per unit
                     </Text>
                     <Text style={styles.transDetailText}>
                       {new Date(trans.date_time).toLocaleDateString()}
