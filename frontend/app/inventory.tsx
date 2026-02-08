@@ -420,7 +420,19 @@ const styles = StyleSheet.create({
   itemQuantity: {
     fontSize: 16,
     fontWeight: 'bold',
-    color: '#4CAF50',
+    color: '#fff',
+  },
+  quantityBadge: {
+    backgroundColor: '#4CAF50',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+  },
+  lowStockWarning: {
+    color: '#e74c3c',
+    fontSize: 12,
+    marginTop: 8,
+    fontWeight: '600',
   },
   transCard: {
     backgroundColor: '#fff',
