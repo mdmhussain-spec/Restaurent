@@ -380,36 +380,7 @@ export default function SalesScreen() {
             </View>
           )}
 
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Today's Sales</Text>
-            {transactions.length === 0 ? (
-              <Text style={styles.emptyText}>No sales today</Text>
-            ) : (
-              transactions
-                .filter((trans) => {
-                  const today = new Date();
-                  const transDate = new Date(trans.date_time);
-                  return today.toDateString() === transDate.toDateString();
-                })
-                .slice(0, 10)
-                .map((trans, index) => (
-                  <View key={index} style={styles.transCard}>
-                    <View style={styles.transHeader}>
-                      <Text style={styles.transItem}>{trans.item_name}</Text>
-                      <Text style={styles.transAmount}>${trans.total_amount.toFixed(2)}</Text>
-                    </View>
-                    <View style={styles.transDetails}>
-                      <Text style={styles.transDetailText}>
-                        {trans.quantity_sold} × ${trans.price.toFixed(2)}
-                      </Text>
-                      <Text style={styles.transDetailText}>
-                        {new Date(trans.date_time).toLocaleTimeString()}
-                      </Text>
-                    </View>
-                  </View>
-                ))
-            )}
-          </View>
+          {/* Sales summary moved to Admin page */}
         </View>
       </ScrollView>
 
