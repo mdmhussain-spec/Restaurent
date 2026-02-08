@@ -213,8 +213,7 @@ export default function ReportsScreen() {
                 <View style={styles.totalCard}>
                   <Text style={styles.totalLabel}>Total Sales Today:</Text>
                   <Text style={styles.totalValue}>
-                    $
-                    {getTodaysSales()
+                    RM {getTodaysSales()
                       .reduce((sum, sale) => sum + sale.total_amount, 0)
                       .toFixed(2)}
                   </Text>
