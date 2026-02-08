@@ -18,6 +18,14 @@ import { useRouter } from 'expo-router';
 
 const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
 
+interface CartItem {
+  item_name: string;
+  quantity: number;
+  unit_price: number;
+  unit: string;
+  total: number;
+}
+
 export default function SalesScreen() {
   const [items, setItems] = useState<any[]>([]);
   const [transactions, setTransactions] = useState<any[]>([]);
@@ -27,6 +35,7 @@ export default function SalesScreen() {
   const [selectedItemData, setSelectedItemData] = useState<any>(null);
   const [quantitySold, setQuantitySold] = useState('');
   const [unitPrice, setUnitPrice] = useState('');
+  const [cart, setCart] = useState<CartItem[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [showQRModal, setShowQRModal] = useState(false);
   const [qrCodeData, setQRCodeData] = useState<string | null>(null);
@@ -112,33 +121,53 @@ export default function SalesScreen() {
     }
   };
 
-  const calculateTotal = () => {
+  const calculateItemTotal = () => {
     const qty = parseFloat(quantitySold || '0');
     const price = parseFloat(unitPrice || '0');
     return (qty * price).toFixed(2);
   };
 
-  const handleShowQRCode = () => {
-    if (!qrCodeData) {
-      Alert.alert(
-        'No QR Code',
-        'Please upload a payment QR code in Settings first.',
-        [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Go to Settings', onPress: () => router.push('/settings') },
-        ]
-      );
+  const calculateCartTotal = () => {
+    return cart.reduce((sum, item) => sum + item.total, 0).toFixed(2);
+  };
+
+  const addToCart = () => {
+    if (!selectedItem || !quantitySold || !unitPrice) {
+      Alert.alert('Error', 'Please select an item and enter quantity');
       return;
     }
 
-    const total = calculateTotal();
-    setCurrentSaleTotal(parseFloat(total));
-    setShowQRModal(true);
+    const qty = parseFloat(quantitySold);
+    const price = parseFloat(unitPrice);
+    const total = qty * price;
+
+    const cartItem: CartItem = {
+      item_name: selectedItem,
+      quantity: qty,
+      unit_price: price,
+      unit: selectedItemData?.unit || '',
+      total: total,
+    };
+
+    setCart([...cart, cartItem]);
+    
+    // Reset form
+    setSelectedItem('');
+    setSelectedItemData(null);
+    setQuantitySold('');
+    setUnitPrice('');
+    
+    Alert.alert('Success', 'Item added to cart');
   };
 
-  const handleAddSale = async () => {
-    if (!selectedItem || !quantitySold || !unitPrice) {
-      Alert.alert('Error', 'Please select an item and enter quantity');
+  const removeFromCart = (index: number) => {
+    const newCart = cart.filter((_, i) => i !== index);
+    setCart(newCart);
+  };
+
+  const completeSale = async () => {
+    if (cart.length === 0) {
+      Alert.alert('Error', 'Cart is empty. Add items to cart first.');
       return;
     }
 
@@ -146,42 +175,49 @@ export default function SalesScreen() {
     try {
       const token = await AsyncStorage.getItem('auth_token');
       
-      console.log('Recording sale:', {
-        item: selectedItem,
-        quantity: quantitySold,
-        price: unitPrice,
-        backend: BACKEND_URL
-      });
+      console.log('Recording cart sales:', cart);
+
+      // Record each item in the cart
+      const salePromises = cart.map(item =>
+        fetch(`${BACKEND_URL}/api/sales/add`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            item_name: item.item_name,
+            quantity_sold: item.quantity,
+            price: item.unit_price,
+          }),
+        })
+      );
+
+      const responses = await Promise.all(salePromises);
       
-      const response = await fetch(`${BACKEND_URL}/api/sales/add`, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          item_name: selectedItem,
-          quantity_sold: parseFloat(quantitySold),
-          price: parseFloat(unitPrice),
-        }),
-      });
-
-      console.log('Response status:', response.status);
-      const data = await response.json();
-      console.log('Response data:', data);
-
-      if (!response.ok) {
-        setSubmitting(false); // Reset submitting state before showing error
-        Alert.alert('Error', data.detail || 'Failed to record sale');
+      // Check if all sales were successful
+      const allSuccessful = responses.every(r => r.ok);
+      
+      if (!allSuccessful) {
+        const failedResponses = await Promise.all(
+          responses.filter(r => !r.ok).map(r => r.json())
+        );
+        setSubmitting(false);
+        Alert.alert('Error', failedResponses[0]?.detail || 'Some items failed to record');
         return;
       }
 
-      // Calculate and set the total for QR code
-      const total = parseFloat(calculateTotal());
+      console.log('All sales recorded successfully');
+
+      // Calculate total for QR code
+      const total = parseFloat(calculateCartTotal());
       setCurrentSaleTotal(total);
       
-      console.log('Sale recorded successfully');
       console.log('QR Code available:', qrCodeData ? 'Yes' : 'No');
+
+      // Clear cart
+      setCart([]);
+      setShowAddForm(false);
 
       // Show QR code automatically after successful sale
       if (qrCodeData) {
@@ -190,26 +226,18 @@ export default function SalesScreen() {
       } else {
         console.log('No QR code found, showing alert');
         Alert.alert(
-          'Sale Recorded',
-          'Sale recorded successfully! Upload a payment QR code in Settings to show it to customers.',
+          'Sales Recorded',
+          `Total: $${total.toFixed(2)}\n\nUpload a payment QR code in Settings to show it to customers.`,
           [{ text: 'OK' }]
         );
       }
 
-      // Reset form after short delay (to show QR code first if available)
-      setTimeout(() => {
-        setSelectedItem('');
-        setSelectedItemData(null);
-        setQuantitySold('');
-        setUnitPrice('');
-        setShowAddForm(false);
-        fetchData();
-      }, 500);
-      
-      setSubmitting(false); // Reset submitting state after success
+      // Refresh data
+      fetchData();
+      setSubmitting(false);
     } catch (error) {
-      console.error('Error adding sale:', error);
-      setSubmitting(false); // Reset submitting state on error
+      console.error('Error completing sale:', error);
+      setSubmitting(false);
       Alert.alert('Error', 'Failed to connect to server. Please check your connection.');
     }
   };
@@ -241,13 +269,13 @@ export default function SalesScreen() {
             onPress={() => setShowAddForm(!showAddForm)}
           >
             <Text style={styles.addButtonText}>
-              {showAddForm ? 'Cancel' : '+ Record Sale'}
+              {showAddForm ? 'Cancel' : '+ New Sale'}
             </Text>
           </TouchableOpacity>
 
           {showAddForm && (
             <View style={styles.form}>
-              <Text style={styles.formTitle}>Record Sale</Text>
+              <Text style={styles.formTitle}>Add Items to Cart</Text>
 
               <View style={styles.inputGroup}>
                 <Text style={styles.label}>Select Item</Text>
@@ -280,12 +308,12 @@ export default function SalesScreen() {
               {selectedItem && (
                 <>
                   <View style={styles.priceDisplay}>
-                    <Text style={styles.priceLabel}>Unit Price (Purchase Cost):</Text>
+                    <Text style={styles.priceLabel}>Unit Price:</Text>
                     <Text style={styles.priceValue}>${unitPrice}</Text>
                   </View>
 
                   <View style={styles.inputGroup}>
-                    <Text style={styles.label}>Quantity Sold</Text>
+                    <Text style={styles.label}>Quantity</Text>
                     <TextInput
                       style={styles.input}
                       placeholder="Enter quantity"
@@ -295,28 +323,59 @@ export default function SalesScreen() {
                     />
                   </View>
 
-                  <View style={styles.totalContainer}>
-                    <View>
-                      <Text style={styles.totalLabel}>Sale Total:</Text>
-                      <Text style={styles.totalCalculation}>
-                        {quantitySold || '0'} units × ${unitPrice || '0'}
-                      </Text>
-                    </View>
-                    <Text style={styles.totalValue}>${calculateTotal()}</Text>
+                  <View style={styles.itemTotalContainer}>
+                    <Text style={styles.itemTotalLabel}>Item Total:</Text>
+                    <Text style={styles.itemTotalValue}>${calculateItemTotal()}</Text>
                   </View>
 
                   <TouchableOpacity
-                    style={[styles.submitButton, submitting && styles.submitButtonDisabled]}
-                    onPress={handleAddSale}
+                    style={styles.addToCartButton}
+                    onPress={addToCart}
+                  >
+                    <Text style={styles.addToCartButtonText}>Add to Cart</Text>
+                  </TouchableOpacity>
+                </>
+              )}
+
+              {/* Cart Summary */}
+              {cart.length > 0 && (
+                <View style={styles.cartSection}>
+                  <Text style={styles.cartTitle}>Cart ({cart.length} items)</Text>
+                  
+                  {cart.map((item, index) => (
+                    <View key={index} style={styles.cartItem}>
+                      <View style={styles.cartItemDetails}>
+                        <Text style={styles.cartItemName}>{item.item_name}</Text>
+                        <Text style={styles.cartItemQty}>
+                          {item.quantity} × ${item.unit_price.toFixed(2)} = ${item.total.toFixed(2)}
+                        </Text>
+                      </View>
+                      <TouchableOpacity
+                        style={styles.removeButton}
+                        onPress={() => removeFromCart(index)}
+                      >
+                        <Text style={styles.removeButtonText}>×</Text>
+                      </TouchableOpacity>
+                    </View>
+                  ))}
+
+                  <View style={styles.cartTotal}>
+                    <Text style={styles.cartTotalLabel}>Total Amount:</Text>
+                    <Text style={styles.cartTotalValue}>${calculateCartTotal()}</Text>
+                  </View>
+
+                  <TouchableOpacity
+                    style={[styles.completeSaleButton, submitting && styles.completeSaleButtonDisabled]}
+                    onPress={completeSale}
                     disabled={submitting}
                   >
                     {submitting ? (
                       <ActivityIndicator color="#fff" />
                     ) : (
-                      <Text style={styles.submitButtonText}>Record Sale</Text>
+                      <Text style={styles.completeSaleButtonText}>Complete Sale & Show QR</Text>
                     )}
                   </TouchableOpacity>
-                </>
+                </View>
               )}
             </View>
           )}
@@ -509,52 +568,114 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: '#4CAF50',
   },
-  totalContainer: {
+  itemTotalContainer: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#e8f5e9',
-    padding: 16,
+    backgroundColor: '#f8f9fa',
+    padding: 12,
     borderRadius: 8,
     marginBottom: 16,
   },
-  totalLabel: {
-    fontSize: 16,
+  itemTotalLabel: {
+    fontSize: 14,
     fontWeight: '600',
     color: '#2c3e50',
-    marginBottom: 4,
   },
-  totalCalculation: {
-    fontSize: 12,
-    color: '#7f8c8d',
-  },
-  totalValue: {
-    fontSize: 24,
+  itemTotalValue: {
+    fontSize: 18,
     fontWeight: 'bold',
-    color: '#4CAF50',
+    color: '#2c3e50',
   },
-  qrButton: {
+  addToCartButton: {
     backgroundColor: '#2196F3',
     borderRadius: 8,
-    padding: 16,
+    padding: 14,
     alignItems: 'center',
-    marginBottom: 12,
   },
-  qrButtonText: {
+  addToCartButtonText: {
     color: '#fff',
     fontSize: 16,
     fontWeight: '600',
   },
-  submitButton: {
+  cartSection: {
+    marginTop: 24,
+    paddingTop: 24,
+    borderTopWidth: 2,
+    borderTopColor: '#e9ecef',
+  },
+  cartTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#2c3e50',
+    marginBottom: 16,
+  },
+  cartItem: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: '#f8f9fa',
+    padding: 12,
+    borderRadius: 8,
+    marginBottom: 8,
+  },
+  cartItemDetails: {
+    flex: 1,
+  },
+  cartItemName: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#2c3e50',
+    marginBottom: 4,
+  },
+  cartItemQty: {
+    fontSize: 13,
+    color: '#7f8c8d',
+  },
+  removeButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#e74c3c',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginLeft: 12,
+  },
+  removeButtonText: {
+    color: '#fff',
+    fontSize: 20,
+    fontWeight: 'bold',
+  },
+  cartTotal: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: '#4CAF50',
+    padding: 16,
+    borderRadius: 8,
+    marginTop: 12,
+    marginBottom: 16,
+  },
+  cartTotalLabel: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#fff',
+  },
+  cartTotalValue: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: '#fff',
+  },
+  completeSaleButton: {
     backgroundColor: '#4CAF50',
     borderRadius: 8,
     padding: 16,
     alignItems: 'center',
   },
-  submitButtonDisabled: {
+  completeSaleButtonDisabled: {
     backgroundColor: '#95a5a6',
   },
-  submitButtonText: {
+  completeSaleButtonText: {
     color: '#fff',
     fontSize: 16,
     fontWeight: '600',
