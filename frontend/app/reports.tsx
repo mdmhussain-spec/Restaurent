@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -7,25 +7,47 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   Alert,
-  TextInput,
+  RefreshControl,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 
 const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
+
+// Auto-refresh interval in milliseconds (10 seconds)
+const AUTO_REFRESH_INTERVAL = 10000;
 
 export default function ReportsScreen() {
   const [activeTab, setActiveTab] = useState('inventory');
   const [inventoryReport, setInventoryReport] = useState<any[]>([]);
   const [salesReport, setSalesReport] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const router = useRouter();
 
-  useEffect(() => {
-    fetchReports();
-  }, []);
+  // Fetch reports on mount and when screen comes into focus
+  useFocusEffect(
+    useCallback(() => {
+      fetchReports();
+      
+      // Set up auto-refresh interval
+      const intervalId = setInterval(() => {
+        fetchReports(true);
+      }, AUTO_REFRESH_INTERVAL);
 
-  const fetchReports = async () => {
+      // Cleanup on unfocus
+      return () => {
+        clearInterval(intervalId);
+      };
+    }, [])
+  );
+
+  const fetchReports = async (isAutoRefresh = false) => {
+    if (!isAutoRefresh) {
+      setRefreshing(true);
+    }
+    
     try {
       const token = await AsyncStorage.getItem('auth_token');
       if (!token) {
@@ -46,37 +68,21 @@ export default function ReportsScreen() {
       });
       const salesData = await salesResponse.json();
       setSalesReport(salesData);
+      
+      setLastUpdated(new Date());
     } catch (error) {
       console.error('Error fetching reports:', error);
-      Alert.alert('Error', 'Failed to load reports');
+      if (!isAutoRefresh) {
+        Alert.alert('Error', 'Failed to load reports');
+      }
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   };
 
-  const fetchProfitWithDateRange = async () => {
-    if (!dateRange.start || !dateRange.end) {
-      Alert.alert('Error', 'Please select both start and end dates');
-      return;
-    }
-
-    try {
-      const token = await AsyncStorage.getItem('auth_token');
-      const startDate = new Date(dateRange.start).toISOString();
-      const endDate = new Date(dateRange.end).toISOString();
-
-      const response = await fetch(
-        `${BACKEND_URL}/api/reports/profit?start_date=${startDate}&end_date=${endDate}`,
-        {
-          headers: { Authorization: `Bearer ${token}` },
-        }
-      );
-      const data = await response.json();
-      setProfitReport(data);
-    } catch (error) {
-      console.error('Error fetching profit report:', error);
-      Alert.alert('Error', 'Failed to load profit report');
-    }
+  const onRefresh = () => {
+    fetchReports();
   };
 
   const getTodaysSales = () => {
@@ -85,6 +91,11 @@ export default function ReportsScreen() {
       const saleDate = new Date(sale.date_time).toDateString();
       return saleDate === today;
     });
+  };
+
+  const formatLastUpdated = () => {
+    if (!lastUpdated) return '';
+    return lastUpdated.toLocaleTimeString();
   };
 
   if (loading) {
@@ -96,12 +107,32 @@ export default function ReportsScreen() {
   }
 
   return (
-    <ScrollView style={styles.container}>
+    <ScrollView 
+      style={styles.container}
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={onRefresh}
+          colors={['#4CAF50']}
+          tintColor="#4CAF50"
+        />
+      }
+    >
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
           <Text style={styles.backText}>← Back</Text>
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Reports</Text>
+        <View style={styles.headerRow}>
+          <Text style={styles.headerTitle}>Reports</Text>
+          <TouchableOpacity onPress={onRefresh} style={styles.refreshButton}>
+            <Text style={styles.refreshButtonText}>↻ Refresh</Text>
+          </TouchableOpacity>
+        </View>
+        {lastUpdated && (
+          <Text style={styles.lastUpdatedText}>
+            Last updated: {formatLastUpdated()} (Auto-refreshes every 10s)
+          </Text>
+        )}
       </View>
 
       <View style={styles.tabs}>
@@ -134,14 +165,22 @@ export default function ReportsScreen() {
                 <View key={index} style={styles.reportCard}>
                   <View style={styles.reportHeader}>
                     <Text style={styles.reportItemName}>{item.item_name}</Text>
-                    <Text style={styles.reportValue}>
-                      {item.current_quantity} {item.unit}
-                    </Text>
+                    <View style={[
+                      styles.quantityBadge,
+                      item.current_quantity <= 5 ? styles.lowStockBadge : null
+                    ]}>
+                      <Text style={styles.quantityText}>
+                        {item.current_quantity} {item.unit}
+                      </Text>
+                    </View>
                   </View>
                   <View style={styles.reportDetails}>
                     <Text style={styles.reportDetailText}>Added: {item.total_added}</Text>
                     <Text style={styles.reportDetailText}>Sold: {item.total_sold}</Text>
                   </View>
+                  {item.current_quantity <= 5 && (
+                    <Text style={styles.lowStockWarning}>⚠️ Low Stock</Text>
+                  )}
                 </View>
               ))
             )}
@@ -237,10 +276,31 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#4CAF50',
   },
+  headerRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
   headerTitle: {
     fontSize: 24,
     fontWeight: 'bold',
     color: '#2c3e50',
+  },
+  refreshButton: {
+    backgroundColor: '#4CAF50',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 6,
+  },
+  refreshButtonText: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  lastUpdatedText: {
+    fontSize: 12,
+    color: '#7f8c8d',
+    marginTop: 8,
   },
   tabs: {
     flexDirection: 'row',
@@ -303,11 +363,26 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
     color: '#2c3e50',
+    flex: 1,
   },
   reportValue: {
     fontSize: 16,
     fontWeight: 'bold',
     color: '#4CAF50',
+  },
+  quantityBadge: {
+    backgroundColor: '#4CAF50',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+  },
+  lowStockBadge: {
+    backgroundColor: '#e74c3c',
+  },
+  quantityText: {
+    color: '#fff',
+    fontWeight: '600',
+    fontSize: 14,
   },
   reportDetails: {
     flexDirection: 'row',
@@ -316,6 +391,12 @@ const styles = StyleSheet.create({
   reportDetailText: {
     fontSize: 12,
     color: '#7f8c8d',
+  },
+  lowStockWarning: {
+    color: '#e74c3c',
+    fontSize: 12,
+    marginTop: 8,
+    fontWeight: '600',
   },
   totalCard: {
     backgroundColor: '#4CAF50',
@@ -336,76 +417,5 @@ const styles = StyleSheet.create({
     fontSize: 24,
     fontWeight: 'bold',
     color: '#fff',
-  },
-  dateRangeContainer: {
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 16,
-  },
-  dateRangeTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#2c3e50',
-    marginBottom: 12,
-  },
-  dateInputs: {
-    gap: 12,
-  },
-  dateInputGroup: {
-    marginBottom: 12,
-  },
-  dateLabel: {
-    fontSize: 12,
-    color: '#7f8c8d',
-    marginBottom: 4,
-  },
-  dateInput: {
-    backgroundColor: '#f8f9fa',
-    borderRadius: 8,
-    padding: 12,
-    fontSize: 14,
-    color: '#2c3e50',
-    borderWidth: 1,
-    borderColor: '#e9ecef',
-  },
-  filterButton: {
-    backgroundColor: '#4CAF50',
-    borderRadius: 8,
-    padding: 12,
-    alignItems: 'center',
-    marginTop: 8,
-  },
-  filterButtonText: {
-    color: '#fff',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  profitCard: {
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    padding: 20,
-    marginBottom: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2,
-  },
-  profitCardHighlight: {
-    backgroundColor: '#e8f5e9',
-  },
-  profitLabel: {
-    fontSize: 14,
-    color: '#7f8c8d',
-    marginBottom: 8,
-  },
-  profitValue: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#2c3e50',
-  },
-  profitValueHighlight: {
-    color: '#4CAF50',
   },
 });
