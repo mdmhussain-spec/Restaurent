@@ -10,9 +10,11 @@ import {
   Platform,
   Alert,
   ActivityIndicator,
+  ScrollView,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
+import AppHeader from './components/AppHeader';
 
 const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
 
